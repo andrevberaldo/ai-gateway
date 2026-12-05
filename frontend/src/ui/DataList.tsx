@@ -27,6 +27,16 @@ export interface Column<T> {
   align?: "left" | "right";
 }
 
+// A new row fades in from the primary tint (skipped with reduced motion).
+const flash = {
+  animation: "rowFlash 2s ease-out",
+  "@keyframes rowFlash": {
+    from: { backgroundColor: "rgba(var(--mui-palette-primary-mainChannel) / 0.18)" },
+    to: { backgroundColor: "transparent" },
+  },
+  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+};
+
 /** What a row shows as a card on phones. */
 export interface CardView {
   title: ReactNode;
@@ -53,6 +63,7 @@ export function DataList<T>({
   empty,
   layout = "auto",
   label,
+  highlight,
 }: {
   rows: T[] | undefined;
   loading?: boolean;
@@ -67,6 +78,8 @@ export function DataList<T>({
   /** "cards" keeps the card layout on every screen size (e.g. inside a side panel). */
   layout?: "auto" | "cards";
   label?: string;
+  /** Rows to flash briefly, such as calls that just arrived. */
+  highlight?: (row: T) => boolean;
 }) {
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
@@ -109,7 +122,10 @@ export function DataList<T>({
                   key={rowKey(row)}
                   hover={!!open}
                   onClick={open}
-                  sx={{ cursor: open ? "pointer" : undefined, "&:last-child td": { borderBottom: 0 } }}
+                  sx={[
+                    { cursor: open ? "pointer" : undefined, "&:last-child td": { borderBottom: 0 } },
+                    !!highlight?.(row) && flash,
+                  ]}
                 >
                   {columns.map((c) => (
                     <TableCell key={c.key} align={c.align}>
@@ -160,7 +176,12 @@ export function DataList<T>({
           </Box>
         );
         return (
-          <Card component="li" key={rowKey(row)} variant="outlined" sx={{ display: "flex", alignItems: "center" }}>
+          <Card
+            component="li"
+            key={rowKey(row)}
+            variant="outlined"
+            sx={[{ display: "flex", alignItems: "center" }, !!highlight?.(row) && flash]}
+          >
             {to ? (
               <CardActionArea component={RouterLink} to={to} sx={{ flexGrow: 1, minWidth: 0 }}>
                 {body}

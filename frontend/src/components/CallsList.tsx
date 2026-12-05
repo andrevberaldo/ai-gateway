@@ -11,10 +11,13 @@ export function CallsList({
   calls,
   loading,
   layout = "auto",
+  highlight,
 }: {
   calls: CallLog[] | undefined;
   loading?: boolean;
   layout?: "auto" | "cards";
+  /** Ids of calls to flash briefly. */
+  highlight?: Set<number>;
 }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<CallLog | null>(null);
@@ -27,6 +30,7 @@ export function CallsList({
         loading={loading}
         layout={layout}
         rowKey={(c) => c.id}
+        highlight={highlight ? (c) => highlight.has(c.id) : undefined}
         columns={[
           { key: "when", header: t("calls.columns.when"), render: (c) => <RelativeTime iso={c.created_at} /> },
           { key: "protocol", header: t("calls.columns.protocol"), render: (c) => <TypeChip type={c.protocol} /> },

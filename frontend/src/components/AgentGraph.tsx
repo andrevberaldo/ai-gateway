@@ -13,6 +13,7 @@ import { api, type GraphDTO, type GraphEdgeDTO, type GraphNodeDTO, type ServiceT
 import { agentLayout } from "../layout";
 import { ErrorText } from "./common";
 import { nodeTypes, toFlowEdges, toFlowNodes } from "./graph";
+import { useLive } from "../observability/useLive";
 
 const TYPES: ServiceType[] = ["a2a", "mcp", "rest"];
 
@@ -34,6 +35,7 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
   const [callsOf, setCallsOf] = useState<string | null>(null);
   const [node, setNode] = useState<GraphNodeDTO | null>(null);
 
+  const live = useLive();
   const graph = useQuery({
     queryKey: ["graph", serviceId],
     queryFn: () => api.get<GraphDTO>(`/api/v1/services/${serviceId}/graph`),
@@ -85,7 +87,7 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
     edges: g.edges.filter((e) => visible.has(e.source) && visible.has(e.target)),
   };
   const nodes = toFlowNodes(agentLayout(filtered, direction), direction);
-  const edges = toFlowEdges(filtered, t);
+  const edges = toFlowEdges(filtered, t, live.data);
   const counts = {
     outbound: g.nodes.filter((n) => n.role === "outbound").length,
     available: g.nodes.filter((n) => n.role === "available").length,

@@ -136,6 +136,13 @@ method, latency, time to first byte and payload sizes.
 | `GET /api/v1/stats?range=15m\|1h\|6h\|24h\|7d\|30d` | Totals (calls, errors, error rate, average and peak calls per second, p50/p95/p99/avg/max latency, p95 time to first byte, bytes), the previous window for trends, a time series and breakdowns by service, connection, method and status code. Filters: `service_id` (target), `consumer_id`, `connection_id` |
 | `GET /api/v1/stats/live` | The last 60 seconds from memory: calls per second (10 s and 60 s), peak second, errors and in-flight calls, overall (with a per-second series) and per service and connection |
 
+**Panel.** **Observability** shows, for the whole gateway or one service: live calls per second, in-flight
+calls and failures of the last minute; totals with trends against the previous period (calls, average and
+peak calls per second, error rate, p50/p95/p99, time to first byte, traffic); throughput and latency over
+time; status codes; and breakdowns by method, service and connection. It refreshes itself (every 10 s, live
+data every 2 s). Each service has a **Metrics** tab with the same view, the graphs animate connections with
+traffic (thicker with more calls per second, red with failures), and **Calls** has a live mode.
+
 **Prometheus.** `GET /metrics` serves, besides the Go runtime and process metrics:
 
 | Metric | Labels |

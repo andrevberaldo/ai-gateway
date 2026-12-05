@@ -8,6 +8,7 @@ import { ErrorText } from "../components/common";
 import { GraphFrame } from "../components/GraphFrame";
 import { NodeSheet } from "../components/NodeSheet";
 import { nodeTypes, toFlowEdges, toFlowNodes } from "../components/graph";
+import { useLive } from "../observability/useLive";
 import { filterGraph } from "../components/groupGraph";
 import { globalLayout } from "../layout";
 import { EmptyState, PageHeader } from "../ui";
@@ -28,7 +29,8 @@ export function GlobalGraphPage() {
 
   const shown = useMemo(() => (graph.data ? filterGraph(graph.data, search) : null), [graph.data, search]);
   const flowNodes = useMemo(() => (shown ? toFlowNodes(globalLayout(shown, direction), direction) : []), [shown, direction]);
-  const flowEdges = shown ? toFlowEdges(shown, t) : [];
+  const live = useLive();
+  const flowEdges = shown ? toFlowEdges(shown, t, live.data) : [];
 
   return (
     <>

@@ -6,9 +6,10 @@ import BadgeIcon from "@mui/icons-material/BadgeOutlined";
 import ReceiptIcon from "@mui/icons-material/ReceiptLongOutlined";
 import KeyIcon from "@mui/icons-material/KeyOutlined";
 import GroupIcon from "@mui/icons-material/GroupOutlined";
+import InsightsIcon from "@mui/icons-material/InsightsOutlined";
 import type { User } from "../api";
 
-export type NavKey = "services" | "graph" | "connections" | "clients" | "calls" | "tokens" | "users";
+export type NavKey = "services" | "graph" | "observability" | "connections" | "clients" | "calls" | "tokens" | "users";
 
 export interface NavItem {
   key: NavKey;
@@ -22,8 +23,9 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: "services", to: "/services", icon: <AppsIcon />, primary: true },
   { key: "graph", to: "/graph", icon: <HubIcon />, primary: true },
-  { key: "connections", to: "/connections", icon: <CableIcon />, primary: true },
+  { key: "observability", to: "/observability", icon: <InsightsIcon />, primary: true },
   { key: "calls", to: "/calls", icon: <ReceiptIcon />, primary: true },
+  { key: "connections", to: "/connections", icon: <CableIcon />, primary: false },
   { key: "clients", to: "/clients", icon: <BadgeIcon />, primary: false },
   { key: "tokens", to: "/tokens", icon: <KeyIcon />, primary: false, adminOnly: true },
   { key: "users", to: "/users", icon: <GroupIcon />, primary: false, adminOnly: true },
