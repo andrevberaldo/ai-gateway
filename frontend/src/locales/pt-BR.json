@@ -34,7 +34,9 @@
     "tokens": "Tokens",
     "users": "Usuários",
     "more": "Mais",
-    "label": "Navegação principal"
+    "label": "Navegação principal",
+    "skipToContent": "Pular para o conteúdo",
+    "refreshing": "Atualizando"
   },
   "account": {
     "menu": "Menu da conta",
@@ -159,6 +161,19 @@
       "status": "Status",
       "latency": "Latência",
       "error": "Erro"
+    },
+    "hint": "As últimas 200 chamadas pelo gateway. Toque numa chamada para ver os detalhes.",
+    "detail": "Detalhes da chamada",
+    "consumer": "Quem chamou",
+    "target": "Serviço chamado",
+    "taskId": "ID da tarefa",
+    "connectionId": "ID da conexão",
+    "stats": {
+      "label": "Resumo das chamadas exibidas",
+      "total": "Chamadas",
+      "errors": "Falhas",
+      "p50": "Latência mediana",
+      "p95": "Percentil 95"
     }
   },
   "graph": {

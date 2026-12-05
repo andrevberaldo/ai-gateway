@@ -34,7 +34,9 @@
     "tokens": "Tokens",
     "users": "Users",
     "more": "More",
-    "label": "Main navigation"
+    "label": "Main navigation",
+    "skipToContent": "Skip to content",
+    "refreshing": "Refreshing"
   },
   "account": {
     "menu": "Account menu",
@@ -159,6 +161,19 @@
       "status": "Status",
       "latency": "Latency",
       "error": "Error"
+    },
+    "hint": "The latest 200 calls through the gateway. Tap a call for details.",
+    "detail": "Call details",
+    "consumer": "Caller",
+    "target": "Service called",
+    "taskId": "Task ID",
+    "connectionId": "Connection ID",
+    "stats": {
+      "label": "Summary of the calls shown",
+      "total": "Calls",
+      "errors": "Failures",
+      "p50": "Median latency",
+      "p95": "95th percentile"
     }
   },
   "graph": {

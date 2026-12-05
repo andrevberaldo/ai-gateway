@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type CallLog } from "../api";
 import { CallsList } from "../components/CallsList";
+import { CallStatsTiles } from "../components/CallStatsTiles";
 import { ErrorText } from "../components/common";
 import { FilterChips, PageHeader } from "../ui";
 
@@ -18,7 +19,7 @@ export function CallsPage() {
   });
   return (
     <>
-      <PageHeader title={t("calls.title")} />
+      <PageHeader title={t("calls.title")} subtitle={t("calls.hint")} />
       <FilterChips<ProtocolFilter>
         label={t("calls.columns.protocol")}
         value={protocol}
@@ -31,6 +32,7 @@ export function CallsPage() {
         ]}
       />
       <ErrorText error={calls.error} />
+      {calls.data && calls.data.length > 0 && <CallStatsTiles calls={calls.data} />}
       <CallsList calls={calls.data} loading={calls.isLoading} />
     </>
   );
