@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, type ServiceDetail } from "../api";
 import { useUser } from "../App";
 import { AgentGraph } from "../components/AgentGraph";
 import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
+import { formatDateTime } from "../i18n/format";
 
 export function ServiceDetailPage() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const user = useUser();
   const qc = useQueryClient();
@@ -35,7 +38,7 @@ export function ServiceDetailPage() {
     onSuccess: () => navigate("/services"),
   });
 
-  if (detail.isLoading) return <p>Carregando...</p>;
+  if (detail.isLoading) return <p>{t("common.loading")}</p>;
   if (detail.error) return <ErrorText error={detail.error} />;
   const { service: s, descriptor, gateway_url, history, has_outbound_auth } = detail.data!;
   const sum = descriptor?.summary ?? {};
@@ -49,69 +52,72 @@ export function ServiceDetailPage() {
           canManage && (
             <div className="row">
               {user.role === "admin" && s.status === "pending" && (
-                <button onClick={() => patch.mutate({ status: "active" })}>Aprovar</button>
+                <button onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.approve")}</button>
               )}
               {s.status !== "disabled" ? (
-                <button onClick={() => patch.mutate({ status: "disabled" })}>Desativar</button>
+                <button onClick={() => patch.mutate({ status: "disabled" })}>{t("common.disable")}</button>
               ) : (
-                user.role === "admin" && <button onClick={() => patch.mutate({ status: "active" })}>Reativar</button>
+                user.role === "admin" && <button onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.reactivate")}</button>
               )}
               <button
                 onClick={() => {
-                  const alias = prompt("Novo alias", s.alias);
+                  const alias = prompt(t("serviceDetail.newAliasPrompt"), s.alias);
                   if (alias && alias !== s.alias) patch.mutate({ alias });
                 }}
               >
-                Renomear alias
+                {t("serviceDetail.renameAlias")}
               </button>
-              <button onClick={() => refetch.mutate()}>Atualizar descritor</button>
-              {s.type === "a2a" && <button onClick={() => rotate.mutate()}>Nova API key</button>}
+              <button onClick={() => refetch.mutate()}>{t("serviceDetail.refreshDescriptor")}</button>
+              {s.type === "a2a" && <button onClick={() => rotate.mutate()}>{t("serviceDetail.newApiKey")}</button>}
               <button
                 className="danger"
-                onClick={() => confirm(`Remover ${s.namespace}/${s.alias}?`) && remove.mutate()}
+                onClick={() => confirm(t("common.confirmRemove", { name: `${s.namespace}/${s.alias}` })) && remove.mutate()}
               >
-                Remover
+                {t("common.remove")}
               </button>
             </div>
           )
         }
       >
-        {secret && <SecretBox label="Nova API key do agente" value={secret} onClose={() => setSecret("")} />}
+        {secret && <SecretBox label={t("serviceDetail.newAgentApiKey")} value={secret} onClose={() => setSecret("")} />}
         <ErrorText error={patch.error ?? refetch.error ?? rotate.error ?? remove.error} />
         <dl className="props">
-          <dt>Status</dt>
+          <dt>{t("serviceDetail.props.status")}</dt>
           <dd>
             <StatusBadge status={s.status} /> {s.last_error && <span className="error">{s.last_error}</span>}
           </dd>
-          <dt>Tipo</dt>
-          <dd>{s.type.toUpperCase()}</dd>
-          <dt>Endereço no gateway</dt>
+          <dt>{t("serviceDetail.props.type")}</dt>
+          <dd>{t(`types.${s.type}`)}</dd>
+          <dt>{t("serviceDetail.props.gatewayAddress")}</dt>
           <dd>
             <code>{gateway_url}</code>
           </dd>
-          <dt>URL real</dt>
+          <dt>{t("serviceDetail.props.realUrl")}</dt>
           <dd>
             <code>{s.base_url}</code>
           </dd>
-          <dt>Credencial de saída</dt>
-          <dd>{has_outbound_auth ? "configurada" : "nenhuma"}</dd>
-          <dt>Descrição</dt>
-          <dd>{s.description || "-"}</dd>
+          <dt>{t("serviceDetail.props.outboundCredential")}</dt>
+          <dd>{has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}</dd>
+          <dt>{t("serviceDetail.props.description")}</dt>
+          <dd>{s.description || t("common.empty")}</dd>
         </dl>
       </Section>
 
       {s.type === "a2a" && (
-        <Section title="Visão por agente">
+        <Section title={t("serviceDetail.agentView")}>
           <AgentGraph serviceId={s.id} />
         </Section>
       )}
       {s.type !== "a2a" && (
-        <Section title="Quem consome este serviço">
+        <Section title={t("serviceDetail.consumers")}>
           <AgentGraph serviceId={s.id} />
         </Section>
       )}
 
-      <Section title={`Descritor (${descriptor?.kind ?? "nenhum"}, versão ${descriptor?.protocol_version ?? "-"})`}>
+      <Section title={t("serviceDetail.descriptorTitle", {
+          kind: descriptor?.kind ?? t("common.none"),
+          version: descriptor?.protocol_version ?? t("common.empty"),
+        })}>
         {sum.skills && (
           <ul>
             {sum.skills.map((k) => (
@@ -143,12 +149,12 @@ export function ServiceDetailPage() {
           </ul>
         )}
         <details>
-          <summary>Descritor completo e histórico ({history.length} versões)</summary>
+          <summary>{t("serviceDetail.fullDescriptor", { count: history.length })}</summary>
           <pre>{JSON.stringify(descriptor?.body, null, 2)}</pre>
           <ul>
             {history.map((h) => (
               <li key={h.id}>
-                {new Date(h.fetched_at).toLocaleString("pt-BR")} · {h.hash.slice(0, 12)}
+                {formatDateTime(h.fetched_at)} · {h.hash.slice(0, 12)}
               </li>
             ))}
           </ul>

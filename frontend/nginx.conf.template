@@ -1,8 +1,8 @@
-# Painel estático; /api e /s vão para o gateway. Sem buffer, para o SSE passar.
-# Na subida, a imagem do nginx preenche a porta e o upstream com as variáveis de
-# ambiente PORT e GATEWAY_UPSTREAM. Os padrões (80 e http://gateway:8080) servem o
-# docker-compose; no Railway, PORT vem da plataforma e GATEWAY_UPSTREAM aponta para
-# a rede privada.
+# Static panel; /api and /s go to the gateway. Unbuffered, so SSE passes through.
+# On startup, the nginx image fills in the port and upstream from the PORT and
+# GATEWAY_UPSTREAM environment variables. The defaults (80 and http://gateway:8080)
+# serve docker compose; on Railway, PORT comes from the platform and
+# GATEWAY_UPSTREAM points to the private network.
 server {
     listen ${PORT};
     root /usr/share/nginx/html;

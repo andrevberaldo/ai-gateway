@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { Background, Controls, ReactFlow, type Edge } from "@xyflow/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, type CallLog, type GraphDTO, type GraphEdgeDTO, type ServiceType } from "../api";
+import { formatDateTime } from "../i18n/format";
 import { agentLayout } from "../layout";
+import { ErrorText } from "./common";
 import { nodeTypes, toFlowEdges, toFlowNodes } from "./graph";
 
 const TYPES: ServiceType[] = ["a2a", "mcp", "rest"];
 
 /**
- * Visão por agente: setas sólidas são conexões habilitadas, tracejadas são
- * serviços disponíveis (ou conexões inativas). Clicar numa tracejada habilita.
+ * Agent view: solid arrows are enabled connections, dashed ones are available
+ * services (or inactive connections). Clicking a dashed one enables it.
  */
 export function AgentGraph({ serviceId }: { serviceId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [types, setTypes] = useState<Set<string>>(new Set(TYPES));
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<GraphEdgeDTO["data"] | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
 
   const graph = useQuery({
     queryKey: ["graph", serviceId],
@@ -36,14 +40,14 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
       });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["graph", serviceId] }),
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => setError(err),
   });
 
-  if (graph.isLoading) return <p>Carregando grafo...</p>;
-  if (graph.error) return <p className="error">{(graph.error as Error).message}</p>;
+  if (graph.isLoading) return <p>{t("agentGraph.loading")}</p>;
+  if (graph.error) return <ErrorText error={graph.error} />;
   const g = graph.data!;
 
-  // Filtros só escondem nós laterais; o agente central sempre aparece.
+  // Filters only hide side nodes; the center agent is always shown.
   const q = search.trim().toLowerCase();
   const visible = new Set(
     g.nodes
@@ -60,7 +64,7 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
     edges: g.edges.filter((e) => visible.has(e.source) && visible.has(e.target)),
   };
   const nodes = toFlowNodes(agentLayout(filtered));
-  const edges = toFlowEdges(filtered);
+  const edges = toFlowEdges(filtered, t);
   const counts = {
     outbound: g.nodes.filter((n) => n.role === "outbound").length,
     available: g.nodes.filter((n) => n.role === "available").length,
@@ -70,27 +74,27 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
   return (
     <div className="agent-graph">
       <div className="toolbar">
-        {TYPES.map((t) => (
-          <label key={t}>
+        {TYPES.map((type) => (
+          <label key={type}>
             <input
               type="checkbox"
-              checked={types.has(t)}
+              checked={types.has(type)}
               onChange={() => {
                 const next = new Set(types);
-                if (next.has(t)) next.delete(t);
-                else next.add(t);
+                if (next.has(type)) next.delete(type);
+                else next.add(type);
                 setTypes(next);
               }}
             />{" "}
-            {t.toUpperCase()}
+            {t(`types.${type}`)}
           </label>
         ))}
-        <input placeholder="buscar por alias" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input placeholder={t("agentGraph.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <span className="muted">
-          {counts.outbound} habilitada(s) · {counts.available} disponível(is) · {counts.inbound} de entrada
+          {t("agentGraph.counts", { enabled: counts.outbound, available: counts.available, inbound: counts.inbound })}
         </span>
       </div>
-      {error && <p className="error">{error}</p>}
+      <ErrorText error={error} />
       <div className="flow">
         <ReactFlow
           nodes={nodes}
@@ -99,10 +103,10 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
           fitView
           nodesDraggable={false}
           onEdgeClick={(_, e) => {
-            setError("");
+            setError(null);
             const edge = e as Edge<GraphEdgeDTO["data"]>;
             if (edge.data?.status === "active") setSelected(edge.data);
-            else if (confirm("Habilitar esta conexão?")) enable.mutate(edge);
+            else if (confirm(t("agentGraph.confirmEnable"))) enable.mutate(edge);
           }}
         >
           <Background />
@@ -115,6 +119,7 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
 }
 
 function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const calls = useQuery({
     queryKey: ["calls", connectionId],
@@ -130,9 +135,9 @@ function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onCl
   return (
     <div className="side-panel">
       <div className="row">
-        <h3>Últimas chamadas da conexão</h3>
-        <button onClick={() => disable.mutate()}>Desativar conexão</button>
-        <button onClick={onClose}>Fechar</button>
+        <h3>{t("agentGraph.lastCalls")}</h3>
+        <button onClick={() => disable.mutate()}>{t("agentGraph.disableConnection")}</button>
+        <button onClick={onClose}>{t("common.close")}</button>
       </div>
       <CallsTable calls={calls.data ?? []} />
     </div>
@@ -140,27 +145,28 @@ function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onCl
 }
 
 export function CallsTable({ calls }: { calls: CallLog[] }) {
-  if (!calls.length) return <p className="muted">Nenhuma chamada ainda.</p>;
+  const { t } = useTranslation();
+  if (!calls.length) return <p className="muted">{t("calls.empty")}</p>;
   return (
     <table>
       <thead>
         <tr>
-          <th>Quando</th>
-          <th>Protocolo</th>
-          <th>Método</th>
-          <th>Status</th>
-          <th>Latência</th>
-          <th>Erro</th>
+          <th>{t("calls.columns.when")}</th>
+          <th>{t("calls.columns.protocol")}</th>
+          <th>{t("calls.columns.method")}</th>
+          <th>{t("calls.columns.status")}</th>
+          <th>{t("calls.columns.latency")}</th>
+          <th>{t("calls.columns.error")}</th>
         </tr>
       </thead>
       <tbody>
         {calls.map((c) => (
           <tr key={c.id}>
-            <td>{new Date(c.created_at).toLocaleString("pt-BR")}</td>
+            <td>{formatDateTime(c.created_at)}</td>
             <td>{c.protocol}</td>
             <td>{c.method}</td>
             <td>{c.status_code}</td>
-            <td>{c.latency_ms} ms</td>
+            <td>{t("calls.latency", { value: c.latency_ms })}</td>
             <td>{c.error}</td>
           </tr>
         ))}

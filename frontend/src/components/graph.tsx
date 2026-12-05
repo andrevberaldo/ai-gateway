@@ -1,18 +1,23 @@
 import { Handle, Position, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import type { GraphDTO, GraphEdgeDTO, GraphNodeDTO } from "../api";
 import type { Positioned } from "../layout";
 
 export type GwNode = Node<GraphNodeDTO["data"] & { role: GraphNodeDTO["role"] }, "gw">;
 
-const TYPE_LABEL: Record<string, string> = { a2a: "A2A", mcp: "MCP", rest: "REST", app: "app", user: "usuário" };
+const KNOWN_TYPES = ["a2a", "mcp", "rest", "app", "user"] as const;
+type KnownType = (typeof KNOWN_TYPES)[number];
+const isKnownType = (t: string): t is KnownType => (KNOWN_TYPES as readonly string[]).includes(t);
 
 export function GatewayNode({ data }: NodeProps<GwNode>) {
+  const { t } = useTranslation();
   return (
     <div className={`gw-node type-${data.type} role-${data.role} status-${data.status}`}>
       <Handle type="target" position={Position.Left} />
       <div className="gw-node-name">{data.name}</div>
       <div className="gw-node-meta">
-        <span className="badge">{TYPE_LABEL[data.type] ?? data.type}</span> {data.namespace}/{data.alias}
+        <span className="badge">{isKnownType(data.type) ? t(`types.${data.type}`) : data.type}</span> {data.namespace}/{data.alias}
       </div>
       <Handle type="source" position={Position.Right} />
     </div>
@@ -30,7 +35,7 @@ export function toFlowNodes(nodes: Positioned[]): GwNode[] {
   }));
 }
 
-export function toFlowEdges(g: GraphDTO): Edge<GraphEdgeDTO["data"]>[] {
+export function toFlowEdges(g: GraphDTO, t: TFunction): Edge<GraphEdgeDTO["data"]>[] {
   return g.edges.map((e) => {
     const enabled = e.data.status === "active";
     return {
@@ -39,9 +44,9 @@ export function toFlowEdges(g: GraphDTO): Edge<GraphEdgeDTO["data"]>[] {
       target: e.target,
       data: e.data,
       className: `edge-${e.data.status}`,
-      // Sólida = habilitada; tracejada = disponível ou inativa.
+      // Solid = enabled; dashed = available or inactive.
       style: enabled ? { stroke: "var(--accent)", strokeWidth: 2 } : { strokeDasharray: "6 6" },
-      label: enabled ? undefined : e.data.status === "available" ? "habilitar" : "inativa",
+      label: enabled ? undefined : e.data.status === "available" ? t("agentGraph.edgeEnable") : t("agentGraph.edgeInactive"),
     };
   });
 }

@@ -14,8 +14,11 @@
     "@dagrejs/dagre": "^3.0.0",
     "@tanstack/react-query": "^5.108.0",
     "@xyflow/react": "^13.0.0",
+    "i18next": "^27.2.11",
+    "i18next-browser-languagedetector": "^8.3.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "react-i18next": "^18.0.3",
     "react-router": "^8.5.0"
   },
   "devDependencies": {
