@@ -25,6 +25,52 @@ export interface Service {
   last_seen_at: string | null;
   last_error: string;
   created_at: string;
+  health_url: string;
+  health_status: "available" | "unavailable";
+  health_error: string;
+  health_failures: number;
+  health_checked_at: string | null;
+  health_changed_at: string | null;
+}
+
+export interface HealthCheck {
+  id: number;
+  ok: boolean;
+  status_code: number;
+  latency_ms: number;
+  error: string;
+  checked_at: string;
+}
+
+export interface AvailabilityPoint {
+  t: string;
+  checks: number;
+  failures: number;
+  /** 0 to 1, or null when there was no check. */
+  uptime: number | null;
+  latency_ms: number;
+}
+
+export interface ServiceHealth {
+  service_id: string;
+  health_url: string;
+  resolved_url: string;
+  status: "available" | "unavailable";
+  error: string;
+  failures: number;
+  checked_at: string | null;
+  changed_at: string | null;
+  range: string;
+  bucket_seconds: number;
+  availability: {
+    checks: number;
+    failures: number;
+    uptime: number | null;
+    latency_p50_ms: number;
+    latency_p95_ms: number;
+    series: AvailabilityPoint[];
+  };
+  recent: HealthCheck[];
 }
 
 export interface Descriptor {
@@ -85,6 +131,11 @@ export interface CallLog {
   task_id: string;
   status_code: number;
   latency_ms: number;
+  ttfb_ms: number;
+  bytes_in: number;
+  bytes_out: number;
+  request_id: string;
+  trace_id: string;
   error: string;
   created_at: string;
 }
@@ -115,6 +166,10 @@ export interface GraphNodeDTO {
     alias: string;
     name: string;
     status: string;
+    /** Services only. */
+    health?: "available" | "unavailable";
+    health_error?: string;
+    health_checked_at?: string;
   };
 }
 

@@ -33,14 +33,23 @@ TOKEN=$(api POST /api/v1/registration-tokens '{"description":"smoke","auto_appro
 register() { curl -sS -f -X POST "$GW/api/v1/services/register" -H 'Content-Type: application/json' -d "$1"; }
 
 echo "== registering services"
-ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"registration_token\":\"$TOKEN\"}")
+ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\"}")
 ECHO_ID=$(jq -r .service.id <<<"$ECHO")
 ECHO_KEY=$(jq -r '.api_key // empty' <<<"$ECHO")
-CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
-CRM_ID=$(register "{\"type\":\"rest\",\"alias\":\"crm\",\"url\":\"$CRM_URL\",\"descriptor_url\":\"$CRM_URL/openapi.yaml\",\"registration_token\":\"$TOKEN\",\"outbound_auth\":{\"kind\":\"header\",\"header_name\":\"X-CRM-Key\",\"value\":\"$CRM_KEY\"}}" | jq -r .service.id)
+CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
+CRM_ID=$(register "{\"type\":\"rest\",\"alias\":\"crm\",\"url\":\"$CRM_URL\",\"descriptor_url\":\"$CRM_URL/openapi.yaml\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\",\"outbound_auth\":{\"kind\":\"header\",\"header_name\":\"X-CRM-Key\",\"value\":\"$CRM_KEY\"}}" | jq -r .service.id)
 if [ -z "$ECHO_KEY" ]; then # already registered: issue a new key
   ECHO_KEY=$(api POST "/api/v1/services/$ECHO_ID/credentials" '{"kind":"inbound_api_key"}' | jq -r .api_key)
 fi
+
+echo "== waiting for the health checks to pass"
+for ID in "$ECHO_ID" "$CALC_ID" "$CRM_ID"; do
+  for i in $(seq 1 30); do
+    [ "$(api GET "/api/v1/services/$ID" | jq -r .service.health_status)" = available ] && break
+    [ "$i" = 30 ] && { echo "service $ID did not become available"; api GET "/api/v1/services/$ID/health" | jq .; exit 1; }
+    sleep 1
+  done
+done
 
 echo "== external client"
 CLIENT=$(api POST /api/v1/clients '{"alias":"test-app","name":"Test app","kind":"app"}' 2>/dev/null || true)
@@ -75,6 +84,22 @@ echo "== the external client test-app uses the gateway"
 OUT=$(GATEWAY_URL=$GW GATEWAY_API_KEY=$CLIENT_KEY ${GATEWAY_CLIENT:-go run ./examples/gateway-client})
 echo "$OUT"
 grep -q "echo for $NS/test-app" <<<"$OUT" || { echo "the agent did not receive the expected X-Gateway-Caller"; exit 1; }
+
+echo "== an unavailable service is blocked with 503"
+api PATCH "/api/v1/services/$CRM_ID" '{"health_url":""}' >/dev/null
+for i in $(seq 1 30); do
+  [ "$(api GET "/api/v1/services/$CRM_ID" | jq -r .service.health_status)" = unavailable ] && break
+  sleep 1
+done
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "$GW/s/$NS/crm/rest/customers" -H "X-API-Key: $ECHO_KEY")
+[ "$CODE" = 503 ] || { echo "expected 503 for an unavailable service, got $CODE"; exit 1; }
+api PATCH "/api/v1/services/$CRM_ID" '{"health_url":"/healthz"}' >/dev/null
+
+echo "== statistics"
+CALLS=$(api GET "/api/v1/stats?range=15m" | jq .summary.calls)
+[ "$CALLS" -gt 0 ] || { echo "expected calls in the statistics, got $CALLS"; exit 1; }
+api GET "/api/v1/stats?range=15m" | jq -c '.summary | {calls, errors, rps_peak, latency_ms}'
+api GET "/api/v1/stats/live" | jq -c '.all | {rps_60s, calls_60s, inflight}'
 
 echo "== per-agent view and call log"
 api GET "/api/v1/services/$ECHO_ID/graph" | jq -c '[.nodes[] | {alias: .data.alias, role}]'

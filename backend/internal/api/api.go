@@ -28,6 +28,7 @@ type API struct {
 	CookieSecure bool
 	Log          *slog.Logger
 	Live         *obs.Live // optional: live call rates kept by the proxy
+	Health       *registry.HealthChecker
 }
 
 type ctxKey struct{}
@@ -84,6 +85,8 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/services/{id}/refresh", a.user(a.refreshService))
 	mux.Handle("POST /api/v1/services/{id}/credentials", a.user(a.serviceCredentials))
 	mux.Handle("GET /api/v1/services/{id}/graph", a.user(a.serviceGraph))
+	mux.Handle("GET /api/v1/services/{id}/health", a.user(a.serviceHealth))
+	mux.Handle("POST /api/v1/services/{id}/health/check", a.user(a.checkServiceHealth))
 
 	// External clients.
 	mux.Handle("GET /api/v1/clients", a.user(a.listClients))

@@ -88,9 +88,26 @@ type Service struct {
 	LastError           string      `db:"last_error" json:"last_error"`
 	CreatedAt           time.Time   `db:"created_at" json:"created_at"`
 	UpdatedAt           time.Time   `db:"updated_at" json:"updated_at"`
+
+	// Health: HealthURL is checked periodically; only an available service receives calls.
+	HealthURL       string     `db:"health_url" json:"health_url"`
+	HealthStatus    string     `db:"health_status" json:"health_status"` // available | unavailable
+	HealthError     string     `db:"health_error" json:"health_error"`
+	HealthFailures  int        `db:"health_failures" json:"health_failures"`
+	HealthCheckedAt *time.Time `db:"health_checked_at" json:"health_checked_at"`
+	HealthChangedAt *time.Time `db:"health_changed_at" json:"health_changed_at"`
 }
 
-// Reachable reports whether the service accepts traffic through the proxy.
+const (
+	HealthAvailable   = "available"
+	HealthUnavailable = "unavailable"
+)
+
+// Available reports whether the last health checks passed.
+func (s *Service) Available() bool { return s.HealthStatus == HealthAvailable }
+
+// Reachable reports whether the service accepts traffic through the proxy
+// (lifecycle only; the proxy also requires Available).
 func (s *Service) Reachable() bool {
 	return s.Status == StatusActive || s.Status == StatusUnhealthy
 }
@@ -158,6 +175,17 @@ type CallLog struct {
 	TraceID         string    `db:"trace_id" json:"trace_id"`
 	Error           string    `db:"error" json:"error"`
 	CreatedAt       time.Time `db:"created_at" json:"created_at"`
+}
+
+// HealthCheck is one health check result.
+type HealthCheck struct {
+	ID         int64     `db:"id" json:"id"`
+	ServiceID  string    `db:"service_id" json:"service_id"`
+	OK         bool      `db:"ok" json:"ok"`
+	StatusCode int       `db:"status_code" json:"status_code"`
+	LatencyMS  int       `db:"latency_ms" json:"latency_ms"`
+	Error      string    `db:"error" json:"error"`
+	CheckedAt  time.Time `db:"checked_at" json:"checked_at"`
 }
 
 // Consumer identifies who calls the gateway: an agent (a2a service) or an external client.

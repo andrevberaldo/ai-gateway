@@ -40,6 +40,7 @@ func main() {
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: stateless})
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.Handle("/mcp", handler)
 	log.Printf("calc-mcp on %s/mcp (stateless=%v)", addr, stateless)
 	log.Fatal(http.ListenAndServe(addr, mux))

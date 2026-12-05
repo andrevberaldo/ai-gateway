@@ -12,7 +12,8 @@ import (
 
 const userCols = `id, email, handle, password_hash, role, created_at`
 const serviceCols = `id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id,
-	status, current_descriptor_id, last_seen_at, last_error, created_at, updated_at`
+	status, current_descriptor_id, last_seen_at, last_error, created_at, updated_at, health_url, health_status,
+	health_error, health_failures, health_checked_at, health_changed_at`
 const clientCols = `id, namespace, alias, name, kind, owner_user_id, status, created_at`
 const tokenCols = `id, token_hash, description, owner_user_id, allowed_types, auto_approve, single_use,
 	expires_at, used_at, revoked_at, created_at`
@@ -166,6 +167,7 @@ type NewService struct {
 	DescriptorURL    string
 	OwnerUserID      string
 	Status           string
+	HealthURL        string
 }
 
 func (q *Queries) CreateService(ctx context.Context, s NewService) (Service, error) {
@@ -174,9 +176,9 @@ func (q *Queries) CreateService(ctx context.Context, s NewService) (Service, err
 		return Service{}, err
 	}
 	svc, err := one[Service](q.db.Query(ctx, `INSERT INTO services
-		(id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id, status, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now()) RETURNING `+serviceCols,
-		id, s.Namespace, s.Alias, s.Type, s.Name, s.Description, s.BaseURL, s.DescriptorURL, s.OwnerUserID, s.Status))
+		(id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id, status, last_seen_at, health_url)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), $11) RETURNING `+serviceCols,
+		id, s.Namespace, s.Alias, s.Type, s.Name, s.Description, s.BaseURL, s.DescriptorURL, s.OwnerUserID, s.Status, s.HealthURL))
 	if uniqueViolation(err) {
 		return svc, ErrConflict
 	}
@@ -208,18 +210,20 @@ func (q *Queries) ListServices(ctx context.Context, f ServiceFilter) ([]Service,
 }
 
 // UpdateServiceRegistration updates a service that registered again.
-func (q *Queries) UpdateServiceRegistration(ctx context.Context, id, name, description, descriptorURL string) error {
+// An empty healthURL keeps the one already configured.
+func (q *Queries) UpdateServiceRegistration(ctx context.Context, id, name, description, descriptorURL, healthURL string) error {
 	_, err := q.db.Exec(ctx, `UPDATE services SET name = $2, description = $3, descriptor_url = $4,
 		last_seen_at = now(), last_error = '', updated_at = now(),
-		status = CASE WHEN status = 'unhealthy' THEN 'active' ELSE status END
-		WHERE id = $1`, id, name, description, descriptorURL)
+		health_url = CASE WHEN $5 = '' THEN health_url ELSE $5 END
+		WHERE id = $1`, id, name, description, descriptorURL, healthURL)
 	return err
 }
 
 type ServicePatch struct {
-	Name   *string
-	Alias  *string
-	Status *string
+	Name      *string
+	Alias     *string
+	Status    *string
+	HealthURL *string
 }
 
 func (q *Queries) PatchService(ctx context.Context, svc Service, p ServicePatch) (Service, error) {
@@ -235,8 +239,11 @@ func (q *Queries) PatchService(ctx context.Context, svc Service, p ServicePatch)
 	if p.Status != nil {
 		svc.Status = *p.Status
 	}
-	return one[Service](q.db.Query(ctx, `UPDATE services SET alias = $2, name = $3, status = $4, updated_at = now()
-		WHERE id = $1 RETURNING `+serviceCols, svc.ID, svc.Alias, svc.Name, svc.Status))
+	if p.HealthURL != nil {
+		svc.HealthURL = *p.HealthURL
+	}
+	return one[Service](q.db.Query(ctx, `UPDATE services SET alias = $2, name = $3, status = $4, health_url = $5,
+		updated_at = now() WHERE id = $1 RETURNING `+serviceCols, svc.ID, svc.Alias, svc.Name, svc.Status, svc.HealthURL))
 }
 
 func (q *Queries) DeleteService(ctx context.Context, svc Service) error {
@@ -252,15 +259,14 @@ func (q *Queries) DeleteService(ctx context.Context, svc Service) error {
 	return q.ReleaseName(ctx, svc.Namespace, svc.Alias)
 }
 
-// SetServiceHealth records the result of the periodic refresh.
-func (q *Queries) SetServiceHealth(ctx context.Context, id string, healthy bool, errMsg string) error {
-	if healthy {
-		_, err := q.db.Exec(ctx, `UPDATE services SET last_seen_at = now(), last_error = '',
-			status = CASE WHEN status = 'unhealthy' THEN 'active' ELSE status END WHERE id = $1`, id)
+// SetDescriptorResult records the result of the periodic descriptor refresh.
+// Availability is up to the health checks.
+func (q *Queries) SetDescriptorResult(ctx context.Context, id string, ok bool, errMsg string) error {
+	if ok {
+		_, err := q.db.Exec(ctx, `UPDATE services SET last_seen_at = now(), last_error = '' WHERE id = $1`, id)
 		return err
 	}
-	_, err := q.db.Exec(ctx, `UPDATE services SET last_error = $2,
-		status = CASE WHEN status = 'active' THEN 'unhealthy' ELSE status END WHERE id = $1`, id, errMsg)
+	_, err := q.db.Exec(ctx, `UPDATE services SET last_error = $2 WHERE id = $1`, id, errMsg)
 	return err
 }
 
@@ -457,7 +463,8 @@ func (q *Queries) FindActiveConnection(ctx context.Context, kind, consumerID, ta
 func (q *Queries) ListReachable(ctx context.Context, kind, consumerID, typ string) ([]ReachableService, error) {
 	return many[ReachableService](q.db.Query(ctx, `SELECT s.id, s.namespace, s.alias, s.type, s.name, s.description,
 			s.base_url, s.descriptor_url, s.owner_user_id, s.status, s.current_descriptor_id, s.last_seen_at,
-			s.last_error, s.created_at, s.updated_at, c.id AS connection_id, coalesce(d.summary, '{}'::jsonb) AS summary
+			s.last_error, s.created_at, s.updated_at, s.health_url, s.health_status, s.health_error, s.health_failures,
+			s.health_checked_at, s.health_changed_at, c.id AS connection_id, coalesce(d.summary, '{}'::jsonb) AS summary
 		FROM connections c
 		JOIN services s ON s.id = c.target_service_id
 		LEFT JOIN service_descriptors d ON d.id = s.current_descriptor_id

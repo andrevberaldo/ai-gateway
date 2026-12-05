@@ -20,7 +20,11 @@ export function GlobalGraphPage() {
   const direction = desktop ? "horizontal" : "vertical";
   const [search, setSearch] = useState("");
   const [node, setNode] = useState<GraphNodeDTO | null>(null);
-  const graph = useQuery({ queryKey: ["graph", "global"], queryFn: () => api.get<GraphDTO>("/api/v1/graph") });
+  const graph = useQuery({
+    queryKey: ["graph", "global"],
+    queryFn: () => api.get<GraphDTO>("/api/v1/graph"),
+    refetchInterval: 15_000, // health changes on its own
+  });
 
   const shown = useMemo(() => (graph.data ? filterGraph(graph.data, search) : null), [graph.data, search]);
   const flowNodes = useMemo(() => (shown ? toFlowNodes(globalLayout(shown, direction), direction) : []), [shown, direction]);

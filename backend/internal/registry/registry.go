@@ -30,14 +30,17 @@ type OutboundAuth struct {
 }
 
 type RegisterInput struct {
-	Type              store.ServiceType `json:"type"`
-	Alias             string            `json:"alias"`
-	URL               string            `json:"url"`
-	DescriptorURL     string            `json:"descriptor_url,omitempty"`
-	Name              string            `json:"name,omitempty"`
-	Description       string            `json:"description,omitempty"`
-	RegistrationToken string            `json:"registration_token,omitempty"`
-	OutboundAuth      *OutboundAuth     `json:"outbound_auth,omitempty"`
+	Type          store.ServiceType `json:"type"`
+	Alias         string            `json:"alias"`
+	URL           string            `json:"url"`
+	DescriptorURL string            `json:"descriptor_url,omitempty"`
+	// HealthURL is the health route: an absolute URL, or a path such as
+	// "/healthz" on the service's host. Without it the service stays unavailable.
+	HealthURL         string        `json:"health_url,omitempty"`
+	Name              string        `json:"name,omitempty"`
+	Description       string        `json:"description,omitempty"`
+	RegistrationToken string        `json:"registration_token,omitempty"`
+	OutboundAuth      *OutboundAuth `json:"outbound_auth,omitempty"`
 }
 
 type RegisterResult struct {
@@ -90,6 +93,9 @@ func (in *RegisterInput) validate() error {
 		}
 	} else {
 		in.DescriptorURL = ""
+	}
+	if in.HealthURL, err = NormalizeHealthURL(in.HealthURL); err != nil {
+		return err
 	}
 	if a := in.OutboundAuth; a != nil {
 		switch a.Kind {
@@ -202,13 +208,14 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 		if svc.Alias != in.Alias {
 			return res, httpx.Conflict(fmt.Sprintf("this URL is already registered with alias %q", svc.Alias))
 		}
-		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL); err != nil {
+		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL, in.HealthURL); err != nil {
 			return res, err
 		}
 	case errors.Is(err, store.ErrNotFound):
 		svc, err = q.CreateService(ctx, store.NewService{
 			Namespace: owner.Handle, Alias: in.Alias, Type: in.Type, Name: name, Description: desc,
 			BaseURL: in.URL, DescriptorURL: in.DescriptorURL, OwnerUserID: owner.ID, Status: status,
+			HealthURL: in.HealthURL,
 		})
 		if errors.Is(err, store.ErrNameTaken) {
 			return res, httpx.Conflict(fmt.Sprintf("alias %q is already in use in namespace %q", in.Alias, owner.Handle))
@@ -267,7 +274,7 @@ func (r *Registry) Refresh(ctx context.Context, svc store.Service) error {
 	defer cancel()
 	f, err := r.Fetcher.Fetch(ctx, svc.Type, svc.BaseURL, svc.DescriptorURL)
 	if err != nil {
-		_ = r.Store.SetServiceHealth(ctx, svc.ID, false, err.Error())
+		_ = r.Store.SetDescriptorResult(ctx, svc.ID, false, err.Error())
 		return err
 	}
 	return r.Store.InTx(ctx, func(q *store.Queries) error {
@@ -277,7 +284,7 @@ func (r *Registry) Refresh(ctx context.Context, svc store.Service) error {
 		}); err != nil {
 			return err
 		}
-		return q.SetServiceHealth(ctx, svc.ID, true, "")
+		return q.SetDescriptorResult(ctx, svc.ID, true, "")
 	})
 }
 

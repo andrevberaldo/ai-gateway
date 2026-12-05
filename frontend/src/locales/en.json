@@ -54,6 +54,36 @@
     "disabled": "disabled",
     "inactive": "inactive"
   },
+  "health": {
+    "label": "Health",
+    "available": "available",
+    "unavailable": "unavailable",
+    "tipAvailable": "Health check passing: the service receives calls.",
+    "tipUnavailable": "Health check not passing: the gateway refuses calls with 503.",
+    "noRoute": "No health route configured.",
+    "notChecked": "Not checked yet.",
+    "lastCheck": "Last check {{when}} ({{at}})",
+    "title": "Health",
+    "route": "Health route",
+    "routeHint": "A path on the service's host, such as /healthz, or a full URL. It must answer 2xx.",
+    "routePlaceholder": "/healthz",
+    "editRoute": "Edit health route",
+    "checkNow": "Check now",
+    "noRouteAlert": "This service has no health route, so it is unavailable and receives no calls. Set one to start the checks.",
+    "blockedAlert": "The last health checks failed, so the gateway is refusing calls to this service: {{error}}",
+    "availability": "Availability",
+    "uptime": "Uptime",
+    "checks": "Checks",
+    "failures": "Failures",
+    "latencyP95": "Check latency (p95)",
+    "recent": "Latest checks",
+    "ok": "OK",
+    "fail": "Failed",
+    "noChecks": "No checks in this period.",
+    "uptimeBar": "Availability over time",
+    "noData": "no data",
+    "since": "{{status}} since {{when}}"
+  },
   "types": {
     "a2a": "A2A",
     "mcp": "MCP",
@@ -77,7 +107,8 @@
       "name": "Name",
       "type": "Type",
       "status": "Status",
-      "lastSeen": "Last seen"
+      "lastSeen": "Last seen",
+      "health": "Health"
     },
     "form": {
       "type": "Type",
@@ -93,7 +124,9 @@
       "headerName": "Header name",
       "value": "Value",
       "validating": "Validating descriptor...",
-      "submit": "Register"
+      "submit": "Register",
+      "healthUrl": "Health route",
+      "healthUrlHint": "Path such as /healthz or a full URL. Without it the service stays unavailable."
     },
     "agentApiKey": "Agent API key",
     "empty": "No services yet",
@@ -303,6 +336,8 @@
     "wrong_protocol": "Wrong protocol for this service",
     "service_unavailable": "The service is pending or disabled",
     "bad_card": "Invalid Agent Card",
-    "upstream_error": "Failed to call the service"
+    "upstream_error": "Failed to call the service",
+    "service_unavailable_health": "The service is unavailable (health check not passing)",
+    "health_disabled": "Health checks are not running"
   }
 }

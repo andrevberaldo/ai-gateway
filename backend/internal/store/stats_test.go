@@ -116,3 +116,50 @@ func TestStats(t *testing.T) {
 		t.Errorf("deleted %d, %v", n, err)
 	}
 }
+
+func TestHealthHistory(t *testing.T) {
+	s := openTestDB(t)
+	ctx := context.Background()
+	handle := "h" + NewID()[:8]
+	u, err := s.CreateUser(ctx, handle+"@example.com", handle, "x", "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := s.CreateService(ctx, NewService{Namespace: handle, Alias: "svc", Type: TypeREST, Name: "svc",
+		BaseURL: "https://" + handle + ".example", OwnerUserID: u.ID, Status: StatusActive, HealthURL: "/healthz"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if svc.HealthStatus != HealthUnavailable || svc.HealthURL != "/healthz" {
+		t.Fatalf("new service health = %q %q", svc.HealthStatus, svc.HealthURL)
+	}
+	for i := 0; i < 4; i++ {
+		ok := i != 2
+		res := HealthResult{ServiceID: svc.ID, HasRoute: true, OK: ok, StatusCode: 200, LatencyMS: 10, Status: HealthAvailable, Changed: i == 0}
+		if !ok {
+			res.StatusCode, res.Error, res.Failures = 500, "boom", 1
+		}
+		if err := s.SaveHealthResult(ctx, res); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.GetService(ctx, svc.ID)
+	if err != nil || got.HealthStatus != HealthAvailable || got.HealthCheckedAt == nil || got.HealthChangedAt == nil {
+		t.Fatalf("service after checks: %+v, %v", got, err)
+	}
+	now := time.Now()
+	a, err := s.ServiceAvailability(ctx, svc.ID, now.Add(-time.Hour), now.Add(time.Minute), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Checks != 4 || a.Failures != 1 || a.Uptime == nil || *a.Uptime != 0.75 || len(a.Series) != 61 {
+		t.Errorf("availability = %+v", a)
+	}
+	recent, err := s.ListHealthChecks(ctx, svc.ID, 2)
+	if err != nil || len(recent) != 2 {
+		t.Errorf("recent = %+v, %v", recent, err)
+	}
+	if _, err := s.ListReachable(ctx, "client", NewID(), ""); err != nil {
+		t.Errorf("ListReachable: %v", err)
+	}
+}

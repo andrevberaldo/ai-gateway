@@ -8,6 +8,7 @@ import { ErrorText, SecretBox } from "../components/common";
 import {
   DataList,
   EmptyState,
+  HealthChip,
   FilterChips,
   PageHeader,
   PrimaryAction,
@@ -25,6 +26,7 @@ export function ServicesPage() {
   const services = useQuery({
     queryKey: ["services", type],
     queryFn: () => api.get<Service[]>(`/api/v1/services${type ? `?type=${type}` : ""}`),
+    refetchInterval: 15_000, // health changes on its own
   });
   const [adding, setAdding] = useState(false);
   const [apiKey, setApiKey] = useState("");
@@ -72,6 +74,7 @@ export function ServicesPage() {
           },
           { key: "type", header: t("services.columns.type"), render: (s) => <TypeChip type={s.type} /> },
           { key: "status", header: t("services.columns.status"), render: (s) => <StatusChip status={s.status} /> },
+          { key: "health", header: t("services.columns.health"), render: (s) => <HealthChip health={s} /> },
           {
             key: "lastSeen",
             header: t("services.columns.lastSeen"),
@@ -85,6 +88,7 @@ export function ServicesPage() {
           meta: (
             <>
               <TypeChip type={s.type} />
+              <HealthChip health={s} />
               {s.last_seen_at && <RelativeTime iso={s.last_seen_at} />}
             </>
           ),
@@ -122,6 +126,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
     alias: "",
     url: "",
     descriptor_url: "",
+    health_url: "/healthz",
     authKind: "",
     header_name: "",
     value: "",
@@ -135,6 +140,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
         alias: form.alias,
         url: form.url,
         descriptor_url: form.type === "rest" ? form.descriptor_url : undefined,
+        health_url: form.health_url.trim() || undefined,
         outbound_auth: form.authKind
           ? { kind: form.authKind, header_name: form.header_name || undefined, value: form.value }
           : undefined,
@@ -185,6 +191,14 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
           required
         />
       )}
+      <TextField
+        label={t("services.form.healthUrl")}
+        value={form.health_url}
+        onChange={set("health_url")}
+        placeholder="/healthz"
+        helperText={t("services.form.healthUrlHint")}
+        autoCapitalize="none"
+      />
       <TextField
         select
         label={t("services.form.outboundCredential")}

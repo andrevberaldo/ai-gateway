@@ -26,6 +26,7 @@ services:
       # The examples run on the compose internal network; keep this false in production.
       ALLOW_PRIVATE_NETWORKS: "true"
       REFRESH_INTERVAL: 1m
+      HEALTH_CHECK_INTERVAL: 5s
       BOOTSTRAP_ADMIN_EMAIL: admin@example.com
       BOOTSTRAP_ADMIN_PASSWORD: admin12345
       BOOTSTRAP_ADMIN_HANDLE: andre

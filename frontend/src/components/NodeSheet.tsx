@@ -4,7 +4,7 @@ import { Button, Stack, Typography } from "@mui/material";
 import OpenIcon from "@mui/icons-material/OpenInNew";
 import { useNavigate } from "react-router";
 import type { GraphNodeDTO } from "../api";
-import { ResponsiveSheet, StatusChip, TypeChip } from "../ui";
+import { HealthChip, ResponsiveSheet, StatusChip, TypeChip } from "../ui";
 
 /** Details of a tapped graph node, with a link to the service and extra actions. */
 export function NodeSheet({
@@ -32,6 +32,9 @@ export function NodeSheet({
             </Typography>
             <TypeChip type={d.type} />
             <StatusChip status={d.status} />
+            {d.kind === "service" && d.health && (
+              <HealthChip health={{ health_status: d.health, health_error: d.health_error, health_checked_at: d.health_checked_at }} />
+            )}
           </Stack>
           {connectionStatus && (
             <Typography variant="body2" color="text.secondary">

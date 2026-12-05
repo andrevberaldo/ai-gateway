@@ -54,6 +54,36 @@
     "disabled": "desativado",
     "inactive": "inativa"
   },
+  "health": {
+    "label": "Saúde",
+    "available": "disponível",
+    "unavailable": "indisponível",
+    "tipAvailable": "Checagem de saúde passando: o serviço recebe chamadas.",
+    "tipUnavailable": "Checagem de saúde falhando: o gateway recusa as chamadas com 503.",
+    "noRoute": "Nenhuma rota de saúde configurada.",
+    "notChecked": "Ainda não checado.",
+    "lastCheck": "Última checagem {{when}} ({{at}})",
+    "title": "Saúde",
+    "route": "Rota de saúde",
+    "routeHint": "Um caminho no host do serviço, como /healthz, ou uma URL completa. Precisa responder 2xx.",
+    "routePlaceholder": "/healthz",
+    "editRoute": "Editar rota de saúde",
+    "checkNow": "Checar agora",
+    "noRouteAlert": "Este serviço não tem rota de saúde, então está indisponível e não recebe chamadas. Informe uma para começar as checagens.",
+    "blockedAlert": "As últimas checagens de saúde falharam, então o gateway está recusando as chamadas para este serviço: {{error}}",
+    "availability": "Disponibilidade",
+    "uptime": "Disponibilidade",
+    "checks": "Checagens",
+    "failures": "Falhas",
+    "latencyP95": "Latência da checagem (p95)",
+    "recent": "Últimas checagens",
+    "ok": "OK",
+    "fail": "Falhou",
+    "noChecks": "Nenhuma checagem neste período.",
+    "uptimeBar": "Disponibilidade ao longo do tempo",
+    "noData": "sem dados",
+    "since": "{{status}} desde {{when}}"
+  },
   "types": {
     "a2a": "A2A",
     "mcp": "MCP",
@@ -77,7 +107,8 @@
       "name": "Nome",
       "type": "Tipo",
       "status": "Status",
-      "lastSeen": "Visto em"
+      "lastSeen": "Visto em",
+      "health": "Saúde"
     },
     "form": {
       "type": "Tipo",
@@ -93,7 +124,9 @@
       "headerName": "Nome do header",
       "value": "Valor",
       "validating": "Validando descritor...",
-      "submit": "Cadastrar"
+      "submit": "Cadastrar",
+      "healthUrl": "Rota de saúde",
+      "healthUrlHint": "Caminho como /healthz ou uma URL completa. Sem ela o serviço fica indisponível."
     },
     "agentApiKey": "API key do agente",
     "empty": "Nenhum serviço ainda",
@@ -303,6 +336,8 @@
     "wrong_protocol": "Protocolo errado para este serviço",
     "service_unavailable": "O serviço está pendente ou desativado",
     "bad_card": "Agent Card inválido",
-    "upstream_error": "Falha ao chamar o serviço"
+    "upstream_error": "Falha ao chamar o serviço",
+    "service_unavailable_health": "O serviço está indisponível (checagem de saúde falhando)",
+    "health_disabled": "As checagens de saúde não estão rodando"
   }
 }
