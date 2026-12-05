@@ -27,28 +27,6 @@ select {
   background: var(--card);
 }
 
-.topbar {
-  display: flex;
-  gap: 24px;
-  align-items: center;
-  padding: 12px 24px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-}
-.topbar nav {
-  display: flex;
-  gap: 16px;
-  flex: 1;
-}
-.topbar a {
-  color: var(--muted);
-  text-decoration: none;
-}
-.topbar a.active {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .page {
   max-width: 1200px;
   margin: 0 auto;
@@ -220,4 +198,17 @@ pre {
 .edge-available path,
 .edge-inactive path {
   stroke: var(--mui-palette-grey-400);
+}
+
+/* Until phase 5 brings card lists, wide tables scroll sideways on phones. */
+@media (max-width: 767px) {
+  .page {
+    padding: 16px 12px;
+    gap: 12px;
+  }
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }

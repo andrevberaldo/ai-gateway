@@ -29,7 +29,18 @@
     "clients": "Clients",
     "calls": "Calls",
     "tokens": "Tokens",
-    "users": "Users"
+    "users": "Users",
+    "more": "More",
+    "label": "Main navigation"
+  },
+  "account": {
+    "menu": "Account menu",
+    "theme": "Theme",
+    "modes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "status": {
     "pending": "pending",

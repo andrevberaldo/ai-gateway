@@ -1,11 +1,10 @@
 import { createContext, useContext } from "react";
-import { NavLink, Navigate, Outlet, Route, Routes, useNavigate } from "react-router";
+import { Navigate, Outlet, Route, Routes, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button } from "@mui/material";
 import { api, ApiError, type User } from "./api";
 import { ErrorText } from "./components/common";
-import { LANGUAGES, toSupported } from "./i18n/languages";
+import { AppShell } from "./shell/AppShell";
 import { LoginPage } from "./pages/Login";
 import { ServicesPage } from "./pages/Services";
 import { ServiceDetailPage } from "./pages/ServiceDetail";
@@ -18,23 +17,6 @@ import { UsersPage } from "./pages/Users";
 
 const UserContext = createContext<User | null>(null);
 export const useUser = () => useContext(UserContext)!;
-
-function LanguageSelect() {
-  const { t, i18n } = useTranslation();
-  return (
-    <select
-      aria-label={t("common.language")}
-      value={toSupported(i18n.language)}
-      onChange={(e) => void i18n.changeLanguage(e.target.value)}
-    >
-      {LANGUAGES.map((lng) => (
-        <option key={lng} value={lng}>
-          {t(`languages.${lng}`)}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 function Shell() {
   const { t } = useTranslation();
@@ -63,24 +45,9 @@ function Shell() {
 
   return (
     <UserContext.Provider value={user}>
-      <header className="topbar">
-        <strong>{t("common.appName")}</strong>
-        <nav>
-          <NavLink to="/services">{t("nav.services")}</NavLink>
-          <NavLink to="/graph">{t("nav.graph")}</NavLink>
-          <NavLink to="/connections">{t("nav.connections")}</NavLink>
-          <NavLink to="/clients">{t("nav.clients")}</NavLink>
-          <NavLink to="/calls">{t("nav.calls")}</NavLink>
-          {user.role === "admin" && <NavLink to="/tokens">{t("nav.tokens")}</NavLink>}
-          {user.role === "admin" && <NavLink to="/users">{t("nav.users")}</NavLink>}
-        </nav>
-        <span className="muted">
-          <LanguageSelect /> {user.email} ({user.handle}) <Button size="small" variant="outlined" onClick={logout}>{t("common.signOut")}</Button>
-        </span>
-      </header>
-      <main className="page">
+      <AppShell user={user} onSignOut={logout}>
         <Outlet />
-      </main>
+      </AppShell>
     </UserContext.Provider>
   );
 }
