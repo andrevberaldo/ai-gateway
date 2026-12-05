@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { NavLink, Navigate, Outlet, Route, Routes, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mui/material";
 import { api, ApiError, type User } from "./api";
 import { ErrorText } from "./components/common";
 import { LANGUAGES, toSupported } from "./i18n/languages";
@@ -74,7 +75,7 @@ function Shell() {
           {user.role === "admin" && <NavLink to="/users">{t("nav.users")}</NavLink>}
         </nav>
         <span className="muted">
-          <LanguageSelect /> {user.email} ({user.handle}) <button onClick={logout}>{t("common.signOut")}</button>
+          <LanguageSelect /> {user.email} ({user.handle}) <Button size="small" variant="outlined" onClick={logout}>{t("common.signOut")}</Button>
         </span>
       </header>
       <main className="page">

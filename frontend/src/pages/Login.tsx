@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Box, Button, Card, CardContent, Stack, TextField, Typography } from "@mui/material";
 import { api } from "../api";
 import { ErrorText } from "../components/common";
 
@@ -26,18 +27,39 @@ export function LoginPage() {
   };
 
   return (
-    <form className="login card" onSubmit={submit}>
-      <h1>{t("common.appName")}</h1>
-      <label>
-        {t("login.email")}
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-      </label>
-      <label>
-        {t("login.password")}
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      </label>
-      <ErrorText error={error} />
-      <button type="submit">{t("login.submit")}</button>
-    </form>
+    <Box sx={{ minHeight: "100svh", display: "grid", placeItems: "center", px: 2 }}>
+      <Card sx={{ width: "100%", maxWidth: 380 }}>
+        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+          <Stack component="form" spacing={2} onSubmit={submit}>
+            <Typography variant="h1" sx={{ textAlign: "center", mb: 1 }}>
+              {t("common.appName")}
+            </Typography>
+            <TextField
+              label={t("login.email")}
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+              fullWidth
+            />
+            <TextField
+              label={t("login.password")}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              fullWidth
+            />
+            <ErrorText error={error} />
+            <Button type="submit" variant="contained" size="large" fullWidth>
+              {t("login.submit")}
+            </Button>
+          </Stack>
+        </CardContent>
+      </Card>
+    </Box>
   );
 }

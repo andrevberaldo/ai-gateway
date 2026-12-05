@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useDialogs } from "../ui";
+import { Button } from "@mui/material";
 import { api, ref, type Client, type Connection, type Service } from "../api";
 import { ErrorText, Section, StatusBadge } from "../components/common";
 
 export function ConnectionsPage() {
   const { t } = useTranslation();
+  const { confirm } = useDialogs();
   const qc = useQueryClient();
   const conns = useQuery({ queryKey: ["connections"], queryFn: () => api.get<Connection[]>("/api/v1/connections") });
   const services = useQuery({ queryKey: ["services", ""], queryFn: () => api.get<Service[]>("/api/v1/services") });
@@ -62,11 +65,11 @@ export function ConnectionsPage() {
             </option>
           ))}
         </select>
-        <button disabled={!consumer || !target} onClick={() => create.mutate()}>
+        <Button size="small" variant="outlined" disabled={!consumer || !target} onClick={() => create.mutate()}>
           {t("connections.create")}
-        </button>
+        </Button>
       </div>
-      <ErrorText error={create.error ?? toggle.error ?? remove.error ?? conns.error} />
+      <ErrorText error={conns.error} />
       <table>
         <thead>
           <tr>
@@ -85,10 +88,18 @@ export function ConnectionsPage() {
                 <StatusBadge status={c.status} />
               </td>
               <td className="row">
-                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</button>
-                <button className="danger" onClick={() => remove.mutate(c.id)}>
+                <Button size="small" variant="outlined" onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</Button>
+                <Button size="small" color="error"
+                  onClick={async () =>
+                    (await confirm({
+                      title: t("common.confirmRemove", { name: `${byId.get(`${c.consumer_kind}:${c.consumer_id}`) ?? c.consumer_id} → ${byId.get(`service:${c.target_service_id}`) ?? c.target_service_id}` }),
+                      confirmLabel: t("common.remove"),
+                      danger: true,
+                    })) && remove.mutate(c.id)
+                  }
+                >
                   {t("common.remove")}
-                </button>
+                </Button>
               </td>
             </tr>
           ))}

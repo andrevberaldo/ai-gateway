@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mui/material";
 import { api, type User } from "../api";
 import { ErrorText, Section } from "../components/common";
 
@@ -32,9 +33,9 @@ export function UsersPage() {
           <option value="user">{t("users.roleUser")}</option>
           <option value="admin">{t("users.roleAdmin")}</option>
         </select>
-        <button onClick={() => create.mutate()}>{t("users.create")}</button>
+        <Button size="small" variant="contained" onClick={() => create.mutate()}>{t("users.create")}</Button>
       </div>
-      <ErrorText error={create.error ?? users.error} />
+      <ErrorText error={users.error} />
       <table>
         <thead>
           <tr>

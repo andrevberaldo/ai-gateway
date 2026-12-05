@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mui/material";
 import { api, type Service, type ServiceType } from "../api";
 import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
 import { formatDateTime } from "../i18n/format";
@@ -27,7 +28,7 @@ export function ServicesPage() {
               <option value="mcp">{t("types.mcp")}</option>
               <option value="rest">{t("types.rest")}</option>
             </select>
-            <button onClick={() => setAdding(!adding)}>{adding ? t("common.cancel") : t("services.register")}</button>
+            <Button size="small" variant="contained" onClick={() => setAdding(!adding)}>{adding ? t("common.cancel") : t("services.register")}</Button>
           </div>
         }
       >
@@ -153,10 +154,9 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
         </label>
       )}
       <div>
-        <button type="submit" disabled={create.isPending}>
+        <Button type="submit" variant="contained" disabled={create.isPending}>
           {create.isPending ? t("services.form.validating") : t("services.form.submit")}
-        </button>
-        <ErrorText error={create.error} />
+        </Button>
       </div>
     </form>
   );

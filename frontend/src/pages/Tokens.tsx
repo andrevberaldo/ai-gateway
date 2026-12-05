@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button } from "@mui/material";
 import { api, type RegistrationToken, type ServiceType } from "../api";
 import { ErrorText, SecretBox, Section } from "../components/common";
 import { formatDateTime } from "../i18n/format";
@@ -78,11 +79,11 @@ export function TokensPage() {
             onChange={(e) => setForm({ ...form, expires_in_hours: Number(e.target.value) })}
           />
         </label>
-        <button disabled={!form.allowed_types.length} onClick={() => create.mutate()}>
+        <Button size="small" variant="contained" disabled={!form.allowed_types.length} onClick={() => create.mutate()}>
           {t("tokens.create")}
-        </button>
+        </Button>
       </div>
-      <ErrorText error={create.error ?? revoke.error ?? tokens.error} />
+      <ErrorText error={tokens.error} />
       <table>
         <thead>
           <tr>
@@ -106,7 +107,7 @@ export function TokensPage() {
               <td>
                 {tok.revoked_at ? t("tokens.revoked") : tok.used_at && tok.single_use ? t("tokens.used") : t("tokens.valid")}
               </td>
-              <td>{!tok.revoked_at && <button onClick={() => revoke.mutate(tok.id)}>{t("tokens.revoke")}</button>}</td>
+              <td>{!tok.revoked_at && <Button size="small" variant="outlined" onClick={() => revoke.mutate(tok.id)}>{t("tokens.revoke")}</Button>}</td>
             </tr>
           ))}
         </tbody>

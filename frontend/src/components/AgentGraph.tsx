@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Background, Controls, ReactFlow, type Edge } from "@xyflow/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Button, useColorScheme } from "@mui/material";
+import { useDialogs } from "../ui";
 import { api, type CallLog, type GraphDTO, type GraphEdgeDTO, type ServiceType } from "../api";
 import { formatDateTime } from "../i18n/format";
 import { agentLayout } from "../layout";
@@ -16,11 +18,12 @@ const TYPES: ServiceType[] = ["a2a", "mcp", "rest"];
  */
 export function AgentGraph({ serviceId }: { serviceId: string }) {
   const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const { confirm } = useDialogs();
   const qc = useQueryClient();
   const [types, setTypes] = useState<Set<string>>(new Set(TYPES));
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<GraphEdgeDTO["data"] | null>(null);
-  const [error, setError] = useState<unknown>(null);
 
   const graph = useQuery({
     queryKey: ["graph", serviceId],
@@ -40,7 +43,6 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
       });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["graph", serviceId] }),
-    onError: (err: Error) => setError(err),
   });
 
   if (graph.isLoading) return <p>{t("agentGraph.loading")}</p>;
@@ -94,19 +96,18 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
           {t("agentGraph.counts", { enabled: counts.outbound, available: counts.available, inbound: counts.inbound })}
         </span>
       </div>
-      <ErrorText error={error} />
       <div className="flow">
         <ReactFlow
+            forceColorMode={colorScheme ?? "light"}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           fitView
           nodesDraggable={false}
-          onEdgeClick={(_, e) => {
-            setError(null);
+          onEdgeClick={async (_, e) => {
             const edge = e as Edge<GraphEdgeDTO["data"]>;
             if (edge.data?.status === "active") setSelected(edge.data);
-            else if (confirm(t("agentGraph.confirmEnable"))) enable.mutate(edge);
+            else if (await confirm({ title: t("agentGraph.confirmEnable"), confirmLabel: t("common.enable") })) enable.mutate(edge);
           }}
         >
           <Background />
@@ -136,8 +137,8 @@ function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onCl
     <div className="side-panel">
       <div className="row">
         <h3>{t("agentGraph.lastCalls")}</h3>
-        <button onClick={() => disable.mutate()}>{t("agentGraph.disableConnection")}</button>
-        <button onClick={onClose}>{t("common.close")}</button>
+        <Button size="small" variant="outlined" onClick={() => disable.mutate()}>{t("agentGraph.disableConnection")}</Button>
+        <Button size="small" variant="outlined" onClick={onClose}>{t("common.close")}</Button>
       </div>
       <CallsTable calls={calls.data ?? []} />
     </div>

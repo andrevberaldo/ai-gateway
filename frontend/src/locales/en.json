@@ -14,7 +14,9 @@
     "signOut": "Sign out",
     "language": "Language",
     "copyNow": "Copy it now: this value will not be shown again.",
-    "confirmRemove": "Remove {{name}}?"
+    "confirmRemove": "Remove {{name}}?",
+    "confirm": "Confirm",
+    "save": "Save"
   },
   "languages": {
     "en": "English",
