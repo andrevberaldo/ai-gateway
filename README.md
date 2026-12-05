@@ -91,9 +91,29 @@ Tests: `go test ./...` in `backend/`, and `npm test` and `npm run build` in `fro
 | `SESSION_TTL` | `12h` | Panel session lifetime |
 | `COOKIE_SECURE` | `false` | Use `true` behind HTTPS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | empty, empty, `admin` | Admin created on first start, when there are no users yet |
-| `CALL_LOG_RETENTION` | `720h` | How long call log rows are kept; pruned hourly. `0` keeps everything |
+| `CALL_LOG_RETENTION` | `720h` | How long call log rows and health checks are kept; pruned hourly. `0` keeps everything |
+| `HEALTH_CHECK_INTERVAL` | `30s` | How often each service's health route is called |
+| `HEALTH_CHECK_TIMEOUT` | `5s` | Health check timeout |
+| `HEALTH_FAILURE_THRESHOLD` | `2` | Failed checks in a row before an available service becomes unavailable |
 | `METRICS_TOKEN` | empty | When set, `GET /metrics` requires `Authorization: Bearer <token>` |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+
+## Service health
+
+Every service has a **health route** (`health_url`): a path on the service's host such as `/healthz`, or a
+full URL. The gateway calls it every `HEALTH_CHECK_INTERVAL` with the service's outbound credential, and a
+2xx answer within `HEALTH_CHECK_TIMEOUT` passes.
+
+- **available:** the last check passed. Only available services receive calls.
+- **unavailable:** no health route was given, or `HEALTH_FAILURE_THRESHOLD` checks in a row failed. The proxy
+  answers `503` with code `service_unavailable_health` and `Retry-After`, without calling the service, and
+  the refused call shows up in the call log and in `gateway_proxy_denied_total`.
+
+One passing check makes a service available again. Set the route at registration (`"health_url": "/healthz"`),
+in the panel (**Services → service → Health**) or with `PATCH /api/v1/services/{id}`. Every check is kept, so
+the panel shows uptime, check latency and the latest results; `GET /api/v1/services/{id}/health?range=24h`
+returns the same, and `POST /api/v1/services/{id}/health/check` runs a check right away. The
+`gateway_service_available` gauge and `gateway_health_checks_total` expose it to Prometheus.
 
 ## Observability
 
@@ -128,6 +148,7 @@ method, latency, time to first byte and payload sizes.
 | `gateway_upstream_errors_total` | `service` |
 | `gateway_http_requests_total`, `gateway_http_request_duration_seconds` | `route` (mux pattern), `method`, `code` |
 | `gateway_http_inflight_requests`, `gateway_call_log_write_errors_total` | |
+| `gateway_service_available`, `gateway_health_checks_total`, `gateway_health_check_duration_seconds` | `service` (and `type`, `result`) |
 | `gateway_db_pool_*` | Postgres pool connections and wait time |
 
 On Railway the panel's nginx forwards only `/api` and `/s`, so `/metrics` is reachable only over the
@@ -173,6 +194,7 @@ curl -X POST http://localhost:8080/api/v1/services/register -H 'Content-Type: ap
   "type": "a2a",
   "alias": "billing",
   "url": "https://billing.internal",
+  "health_url": "/healthz",
   "registration_token": "<token>"
 }'
 ```
@@ -181,6 +203,7 @@ curl -X POST http://localhost:8080/api/v1/services/register -H 'Content-Type: ap
 - **Outbound credential:** if the service requires a credential from the gateway, send `"outbound_auth": {"kind": "bearer" | "header", "header_name": "X-Key", "value": "..."}`. It is stored encrypted.
 - **API key:** an A2A agent receives an `api_key` in the response to consume other services. It is shown only once, and a new one can be issued from the panel.
 - **Status:** the service stays `pending` until an admin approves it, unless the token auto-approves. Registering the same URL again updates the service.
+- **Health:** without `health_url` the service stays unavailable and receives no calls (see Service health).
 
 Third-party MCP servers and APIs, which cannot register themselves, are added under **Services → Register service** in the panel.
 
@@ -206,6 +229,7 @@ curl -H "X-API-Key: $KEY" http://localhost:8080/s/andre/crm/rest/customers
 | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | everyone | Session (HttpOnly cookie) |
 | `GET/POST /api/v1/services`, `GET/PATCH/DELETE /api/v1/services/{id}` | owner or admin | Services; only an admin approves |
 | `POST /api/v1/services/{id}/refresh` | owner or admin | Re-reads the descriptor |
+| `GET /api/v1/services/{id}/health`, `POST /api/v1/services/{id}/health/check` | everyone, owner or admin | Health and availability; check now |
 | `POST /api/v1/services/{id}/credentials` | owner or admin | New API key (`inbound_api_key`) or outbound credential |
 | `GET /api/v1/services/{id}/graph` | everyone | Per-agent view: `center`, `outbound`, `available` and `inbound` nodes |
 | `GET /api/v1/graph` | everyone | Global graph |

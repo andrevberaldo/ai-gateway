@@ -77,6 +77,7 @@ function ConnectionsByGroup({ serviceId }: { serviceId: string }) {
   const graph = useQuery({
     queryKey: ["graph", serviceId],
     queryFn: () => api.get<GraphDTO>(`/api/v1/services/${serviceId}/graph`),
+    refetchInterval: 15_000, // health changes on its own
   });
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["graph"] });

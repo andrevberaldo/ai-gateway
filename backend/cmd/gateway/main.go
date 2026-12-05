@@ -78,11 +78,15 @@ func run(log *slog.Logger, cfg config.Config) error {
 	}
 	px := &proxy.Proxy{
 		Store: db, Sealer: sealer, Transport: netguard.Transport(cfg.AllowPrivateNetworks),
-		PublicURL: cfg.PublicURL, Log: log, Metrics: metrics, Live: live,
+		PublicURL: cfg.PublicURL, Log: log, Metrics: metrics, Live: live, RetryAfter: cfg.HealthInterval,
+	}
+	health := &registry.HealthChecker{
+		Store: db, HTTP: netguard.Client(cfg.AllowPrivateNetworks, cfg.HealthTimeout), Sealer: sealer,
+		Metrics: metrics, Log: log, Interval: cfg.HealthInterval, Threshold: cfg.HealthThreshold,
 	}
 	a := &api.API{
 		Store: db, Registry: reg, Proxy: px, Sealer: sealer,
-		SessionTTL: cfg.SessionTTL, CookieSecure: cfg.CookieSecure, Log: log, Live: live,
+		SessionTTL: cfg.SessionTTL, CookieSecure: cfg.CookieSecure, Log: log, Live: live, Health: health,
 	}
 
 	mux := http.NewServeMux()
@@ -92,6 +96,7 @@ func run(log *slog.Logger, cfg config.Config) error {
 	px.Register(mux)
 
 	go reg.RunRefresher(ctx, cfg.RefreshInterval)
+	go health.Run(ctx)
 	go pruneCallLog(ctx, db, cfg.CallLogRetention, log)
 
 	srv := &http.Server{
@@ -157,7 +162,7 @@ func metricsAuth(token string, next http.Handler) http.Handler {
 	})
 }
 
-// pruneCallLog deletes call log rows older than the retention, once an hour.
+// pruneCallLog deletes call log rows and health checks older than the retention, once an hour.
 func pruneCallLog(ctx context.Context, db *store.Store, retention time.Duration, log *slog.Logger) {
 	if retention <= 0 {
 		return
@@ -166,10 +171,15 @@ func pruneCallLog(ctx context.Context, db *store.Store, retention time.Duration,
 	defer t.Stop()
 	for {
 		n, err := db.DeleteCallsBefore(ctx, time.Now().Add(-retention))
+		if err == nil {
+			var h int64
+			h, err = db.DeleteHealthChecksBefore(ctx, time.Now().Add(-retention))
+			n += h
+		}
 		if err != nil && ctx.Err() == nil {
-			log.Error("pruning call_log", "err", err)
+			log.Error("pruning call log and health checks", "err", err)
 		} else if n > 0 {
-			log.Info("call_log pruned", "deleted", n, "retention", retention.String())
+			log.Info("call log and health checks pruned", "deleted", n, "retention", retention.String())
 		}
 		select {
 		case <-ctx.Done():

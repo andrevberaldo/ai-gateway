@@ -201,13 +201,14 @@ func (m *Metrics) CallLogError() {
 	m.callLogErrs.Inc()
 }
 
-// HealthCheck records a health check result: result is "ok", "fail" or "no_route".
-func (m *Metrics) HealthCheck(service, typ, result string, d time.Duration) {
+// HealthCheck records a health check result ("ok", "fail" or "no_route") and
+// whether the service is available after it.
+func (m *Metrics) HealthCheck(service, typ, result string, available bool, d time.Duration) {
 	if m == nil {
 		return
 	}
 	up := 0.0
-	if result == "ok" {
+	if available {
 		up = 1
 	}
 	m.serviceUp.WithLabelValues(service, typ).Set(up)

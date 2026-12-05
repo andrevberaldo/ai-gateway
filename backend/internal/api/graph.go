@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/andrevberaldo/ai-gateway/backend/internal/httpx"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
@@ -23,6 +24,10 @@ type NodeData struct {
 	Alias     string `json:"alias"`
 	Name      string `json:"name"`
 	Status    string `json:"status"`
+	// Health of services (available | unavailable); empty for clients.
+	Health          string     `json:"health,omitempty"`
+	HealthError     string     `json:"health_error,omitempty"`
+	HealthCheckedAt *time.Time `json:"health_checked_at,omitempty"`
 }
 
 type GraphRole string
@@ -54,6 +59,7 @@ func serviceNode(s store.Service, role GraphRole) GraphNode {
 	return GraphNode{ID: "service:" + s.ID, Role: role, Data: NodeData{
 		Kind: store.KindService, EntityID: s.ID, Type: string(s.Type), Namespace: s.Namespace,
 		Alias: s.Alias, Name: s.Name, Status: s.Status,
+		Health: s.HealthStatus, HealthError: s.HealthError, HealthCheckedAt: s.HealthCheckedAt,
 	}}
 }
 

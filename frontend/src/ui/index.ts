@@ -11,3 +11,4 @@ export { RowActions, type RowAction } from "./RowActions";
 export { FilterChips, type FilterOption } from "./FilterChips";
 export { PrimaryAction } from "./PrimaryAction";
 export { RelativeTime } from "./RelativeTime";
+export { HealthChip, type HealthInfo, type HealthStatus } from "./HealthChip";

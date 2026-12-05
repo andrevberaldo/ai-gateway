@@ -33,9 +33,10 @@ import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import { api, type ServiceDetail } from "../api";
 import { useUser } from "../App";
 import { ServiceConnections } from "../components/ServiceConnections";
+import { ServiceHealthCard } from "../components/ServiceHealthCard";
 import { ErrorText, SecretBox } from "../components/common";
 import { formatDateTime } from "../i18n/format";
-import { CopyField, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, type RowAction } from "../ui";
+import { CopyField, HealthChip, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, type RowAction } from "../ui";
 
 type TabKey = "overview" | "connections" | "descriptor";
 const TABS: TabKey[] = ["overview", "connections", "descriptor"];
@@ -53,6 +54,7 @@ export function ServiceDetailPage() {
   const detail = useQuery({
     queryKey: ["service", id],
     queryFn: () => api.get<ServiceDetail>(`/api/v1/services/${id}`),
+    refetchInterval: 15_000, // health changes on its own
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["service", id] });
 
@@ -145,6 +147,7 @@ export function ServiceDetailPage() {
             </Typography>
             <TypeChip type={s.type} />
             <StatusChip status={s.status} />
+            <HealthChip health={s} />
           </Stack>
         </Box>
         {canManage && isAdmin && s.status === "pending" && (
@@ -170,25 +173,28 @@ export function ServiceDetailPage() {
       </Tabs>
 
       {tab === "overview" && (
-        <Card>
-          <CardContent sx={{ "&:last-child": { pb: 2 } }}>
-            <Stack divider={<Divider flexItem />} spacing={1.5}>
-              <Prop label={t("serviceDetail.props.gatewayAddress")}>
-                <CopyField value={gateway_url} />
-              </Prop>
-              <Prop label={t("serviceDetail.props.realUrl")}>
-                <CopyField value={s.base_url} />
-              </Prop>
-              <Prop label={t("serviceDetail.props.outboundCredential")}>
-                {has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}
-              </Prop>
-              <Prop label={t("serviceDetail.props.lastSeen")}>
-                {s.last_seen_at ? <RelativeTime iso={s.last_seen_at} /> : t("common.empty")}
-              </Prop>
-              <Prop label={t("serviceDetail.props.description")}>{s.description || t("common.empty")}</Prop>
-            </Stack>
-          </CardContent>
-        </Card>
+        <Stack spacing={2}>
+          <Card>
+            <CardContent sx={{ "&:last-child": { pb: 2 } }}>
+              <Stack divider={<Divider flexItem />} spacing={1.5}>
+                <Prop label={t("serviceDetail.props.gatewayAddress")}>
+                  <CopyField value={gateway_url} />
+                </Prop>
+                <Prop label={t("serviceDetail.props.realUrl")}>
+                  <CopyField value={s.base_url} />
+                </Prop>
+                <Prop label={t("serviceDetail.props.outboundCredential")}>
+                  {has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}
+                </Prop>
+                <Prop label={t("serviceDetail.props.lastSeen")}>
+                  {s.last_seen_at ? <RelativeTime iso={s.last_seen_at} /> : t("common.empty")}
+                </Prop>
+                <Prop label={t("serviceDetail.props.description")}>{s.description || t("common.empty")}</Prop>
+              </Stack>
+            </CardContent>
+          </Card>
+          <ServiceHealthCard service={s} canManage={canManage} />
+        </Stack>
       )}
 
       {tab === "connections" && <ServiceConnections serviceId={s.id} isAgent={s.type === "a2a"} />}

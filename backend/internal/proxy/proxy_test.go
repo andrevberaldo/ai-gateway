@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
 
@@ -111,12 +112,13 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 		keyHash: hash, keyPrefix: prefix,
 		consumer: store.Consumer{Kind: store.KindService, ID: "caller-id", Namespace: "andre", Alias: "vendas"},
 		services: map[string]store.Service{
-			"andre/billing": {ID: "svc-a2a", Namespace: "andre", Alias: "billing", Type: store.TypeA2A, Status: store.StatusActive},
-			"andre/crm":     {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api"},
-			"andre/fechado": {ID: "svc-closed", Namespace: "andre", Alias: "fechado", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL},
+			"andre/billing": {ID: "svc-a2a", Namespace: "andre", Alias: "billing", Type: store.TypeA2A, Status: store.StatusActive, HealthStatus: store.HealthAvailable},
+			"andre/crm":     {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api", HealthStatus: store.HealthAvailable},
+			"andre/fechado": {ID: "svc-closed", Namespace: "andre", Alias: "fechado", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL, HealthStatus: store.HealthAvailable},
+			"andre/doente":  {ID: "svc-sick", Namespace: "andre", Alias: "doente", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL, HealthStatus: store.HealthUnavailable, HealthError: "no health route configured"},
 		},
 		desc:  map[string]store.Descriptor{"svc-a2a": {Body: cardJSON}},
-		conns: map[string]string{"caller-id|svc-a2a": "conn-1", "caller-id|svc-rest": "conn-2"},
+		conns: map[string]string{"caller-id|svc-a2a": "conn-1", "caller-id|svc-rest": "conn-2", "caller-id|svc-sick": "conn-3"},
 		outbound: map[string]store.Credential{
 			"svc-rest": {Kind: store.CredOutboundBearer, SecretEnc: sealer.Seal("segredo-do-crm")},
 		},
@@ -124,7 +126,7 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 	log := slog.New(slog.DiscardHandler)
 	metrics := obs.NewMetrics()
 	p := &Proxy{Store: fs, Sealer: sealer, Transport: http.DefaultTransport, PublicURL: "https://gw.example", Log: log,
-		Metrics: metrics, Live: obs.NewLive()}
+		Metrics: metrics, Live: obs.NewLive(), RetryAfter: 30 * time.Second}
 	fs.proxy = p
 	mux := http.NewServeMux()
 	p.Register(mux)
@@ -323,5 +325,28 @@ func TestDeniedCallsAreCounted(t *testing.T) {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("missing %s", want)
 		}
+	}
+}
+
+func TestUnavailableServiceIsBlocked(t *testing.T) {
+	gw, fs, key, got := setup(t)
+	resp := do(t, "GET", gw.URL+"/s/andre/doente/rest/x", key, "")
+	if resp.StatusCode != 503 || resp.Header.Get("Retry-After") != "30" {
+		t.Fatalf("status %d, Retry-After %q", resp.StatusCode, resp.Header.Get("Retry-After"))
+	}
+	var e struct{ Code string }
+	_ = json.NewDecoder(resp.Body).Decode(&e)
+	if e.Code != CodeUnavailableHealth {
+		t.Errorf("code = %q", e.Code)
+	}
+	select {
+	case s := <-got:
+		t.Fatalf("the call reached the service: %+v", s)
+	default:
+	}
+	waitCalls(t, fs, 1)
+	c := fs.calls[0]
+	if c.StatusCode != 503 || !strings.Contains(c.Error, "no health route") || c.Method != "GET /x" || *c.ConnectionID != "conn-3" {
+		t.Errorf("logged: %+v", c)
 	}
 }

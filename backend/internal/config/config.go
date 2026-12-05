@@ -22,6 +22,9 @@ type Config struct {
 	CallLogRetention     time.Duration // CALL_LOG_RETENTION, e.g. "720h"; 0 keeps everything
 	MetricsToken         string        // METRICS_TOKEN: when set, /metrics requires "Authorization: Bearer <token>"
 	LogLevel             string        // LOG_LEVEL: debug, info, warn or error
+	HealthInterval       time.Duration // HEALTH_CHECK_INTERVAL, e.g. "30s"
+	HealthTimeout        time.Duration // HEALTH_CHECK_TIMEOUT, e.g. "5s"
+	HealthThreshold      int           // HEALTH_FAILURE_THRESHOLD: failures in a row before a service goes unavailable
 
 	// Admin user created on first start, if no user exists yet.
 	BootstrapAdminEmail    string
@@ -51,6 +54,15 @@ func Load() (Config, error) {
 	}
 	if c.CallLogRetention, err = time.ParseDuration(env("CALL_LOG_RETENTION", "720h")); err != nil {
 		return c, fmt.Errorf("CALL_LOG_RETENTION: %w", err)
+	}
+	if c.HealthInterval, err = time.ParseDuration(env("HEALTH_CHECK_INTERVAL", "30s")); err != nil || c.HealthInterval < time.Second {
+		return c, fmt.Errorf("HEALTH_CHECK_INTERVAL must be a duration of at least 1s")
+	}
+	if c.HealthTimeout, err = time.ParseDuration(env("HEALTH_CHECK_TIMEOUT", "5s")); err != nil || c.HealthTimeout <= 0 {
+		return c, fmt.Errorf("HEALTH_CHECK_TIMEOUT must be a positive duration")
+	}
+	if c.HealthThreshold, err = strconv.Atoi(env("HEALTH_FAILURE_THRESHOLD", "2")); err != nil || c.HealthThreshold < 1 {
+		return c, fmt.Errorf("HEALTH_FAILURE_THRESHOLD must be a positive integer")
 	}
 	secret := os.Getenv("GATEWAY_SECRET_KEY")
 	if len(secret) < 16 {

@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { GraphDTO, GraphEdgeDTO, GraphNodeDTO } from "../api";
 import type { Direction, Positioned } from "../layout";
+import { HealthChip } from "../ui";
 
 export type GwNode = Node<GraphNodeDTO["data"] & { role: GraphNodeDTO["role"]; direction: Direction }, "gw">;
 
@@ -14,9 +15,17 @@ export function GatewayNode({ data }: NodeProps<GwNode>) {
   const { t } = useTranslation();
   const vertical = data.direction === "vertical";
   return (
-    <div className={`gw-node type-${data.type} role-${data.role} status-${data.status}`}>
+    <div className={`gw-node type-${data.type} role-${data.role} status-${data.status}${data.health ? ` health-${data.health}` : ""}`}>
       <Handle type="target" position={vertical ? Position.Top : Position.Left} />
-      <div className="gw-node-name">{data.name}</div>
+      <div className="gw-node-head">
+        <div className="gw-node-name">{data.name}</div>
+        {data.kind === "service" && data.health && (
+          <HealthChip
+            dense
+            health={{ health_status: data.health, health_error: data.health_error, health_checked_at: data.health_checked_at }}
+          />
+        )}
+      </div>
       <div className="gw-node-meta">
         <span className="badge">{isKnownType(data.type) ? t(`types.${data.type}`) : data.type}</span> {data.namespace}/{data.alias}
       </div>

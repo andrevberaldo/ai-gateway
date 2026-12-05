@@ -25,6 +25,7 @@ func (a *API) registerService(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return mapStoreErr(err)
 	}
+	a.Health.CheckSoon(res.Service)
 	status := http.StatusOK
 	if res.Created {
 		status = http.StatusCreated
@@ -40,6 +41,7 @@ type discoveryItem struct {
 	Name        string            `json:"name"`
 	Description string            `json:"description"`
 	Status      string            `json:"status"`
+	Health      string            `json:"health"` // available | unavailable; only available services take calls
 	URL         string            `json:"url"`
 	CardURL     string            `json:"agent_card_url,omitempty"`
 	Summary     json.RawMessage   `json:"summary"`
@@ -62,7 +64,7 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 	for _, s := range items {
 		it := discoveryItem{
 			Namespace: s.Namespace, Alias: s.Alias, Type: s.Type, Name: s.Name,
-			Description: s.Description, Status: s.Status, URL: a.Registry.GatewayURL(s.Service), Summary: s.Summary,
+			Description: s.Description, Status: s.Status, Health: s.HealthStatus, URL: a.Registry.GatewayURL(s.Service), Summary: s.Summary,
 		}
 		if s.Type == store.TypeREST {
 			it.URL += "/" // operations live under .../rest/
@@ -142,6 +144,7 @@ func (a *API) createService(w http.ResponseWriter, r *http.Request, u *store.Use
 	if err != nil {
 		return mapStoreErr(err)
 	}
+	a.Health.CheckSoon(res.Service)
 	httpx.JSON(w, http.StatusCreated, res)
 	return nil
 }
@@ -194,12 +197,20 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 		return httpx.ErrForbidden
 	}
 	var in struct {
-		Name   *string `json:"name"`
-		Alias  *string `json:"alias"`
-		Status *string `json:"status"`
+		Name      *string `json:"name"`
+		Alias     *string `json:"alias"`
+		Status    *string `json:"status"`
+		HealthURL *string `json:"health_url"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
+	}
+	if in.HealthURL != nil {
+		h, err := registry.NormalizeHealthURL(*in.HealthURL)
+		if err != nil {
+			return err
+		}
+		in.HealthURL = &h
 	}
 	if in.Alias != nil && !registry.ValidAlias(*in.Alias) {
 		return httpx.BadRequest("invalid alias")
@@ -215,11 +226,15 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 	}
 	var out store.Service
 	err = a.Store.InTx(r.Context(), func(q *store.Queries) error {
-		out, err = q.PatchService(r.Context(), svc, store.ServicePatch{Name: in.Name, Alias: in.Alias, Status: in.Status})
+		out, err = q.PatchService(r.Context(), svc, store.ServicePatch{Name: in.Name, Alias: in.Alias, Status: in.Status,
+			HealthURL: in.HealthURL})
 		return err
 	})
 	if err != nil {
 		return mapStoreErr(err)
+	}
+	if in.HealthURL != nil || in.Status != nil {
+		a.Health.CheckSoon(out)
 	}
 	httpx.JSON(w, http.StatusOK, out)
 	return nil

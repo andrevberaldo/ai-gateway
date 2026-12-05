@@ -13,6 +13,11 @@ const call = (latency_ms: number, status_code = 200, error = ""): CallLog => ({
   task_id: "",
   status_code,
   latency_ms,
+  ttfb_ms: latency_ms,
+  bytes_in: 0,
+  bytes_out: 0,
+  request_id: "",
+  trace_id: "",
   error,
   created_at: "2026-01-01T00:00:00Z",
 });

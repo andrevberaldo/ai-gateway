@@ -92,7 +92,21 @@ select:not([class*="Mui"]) {
 .gw-node.status-disabled {
   background: color-mix(in srgb, var(--danger) 6%, var(--card));
 }
+.gw-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.gw-node-head .MuiChip-root {
+  flex-shrink: 0;
+}
+.gw-node.health-unavailable {
+  border-right: 3px solid var(--danger);
+}
 .gw-node-name {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--ink);
   font-weight: 600;
   overflow: hidden;

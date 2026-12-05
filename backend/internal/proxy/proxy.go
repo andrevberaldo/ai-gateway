@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,7 +61,14 @@ type Proxy struct {
 	// Metrics and Live are optional; both are nil-safe.
 	Metrics *obs.Metrics
 	Live    *obs.Live
+	// RetryAfter is sent with the 503 for services that are unavailable
+	// (usually the health check interval).
+	RetryAfter time.Duration
 }
+
+// CodeUnavailableHealth is the error code of calls refused because the
+// service's health check is not passing.
+const CodeUnavailableHealth = "service_unavailable_health"
 
 // Authenticate resolves the consumer from its API key.
 func (p *Proxy) Authenticate(r *http.Request) (store.Consumer, error) {
@@ -122,6 +130,16 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 	if !svc.Reachable() {
 		return consumer, svc, "", httpx.NewError(http.StatusServiceUnavailable, "service_unavailable", "service is pending or disabled")
 	}
+	// Only healthy services receive calls.
+	if !svc.Available() {
+		reason := svc.HealthError
+		if reason == "" {
+			reason = "health check not passing"
+		}
+		p.recordBlocked(r, consumer, svc, connID, string(want), reason)
+		return consumer, svc, "", httpx.NewError(http.StatusServiceUnavailable, CodeUnavailableHealth,
+			"service is unavailable: "+reason)
+	}
 	return consumer, svc, connID, nil
 }
 
@@ -142,6 +160,9 @@ func (p *Proxy) handler(h httpx.Handler) http.Handler {
 			var e *httpx.Error
 			if errors.As(err, &e) {
 				reason = e.Code
+			}
+			if reason == CodeUnavailableHealth && p.RetryAfter > 0 {
+				w.Header().Set("Retry-After", strconv.Itoa(int(p.RetryAfter.Seconds())))
 			}
 			p.Metrics.ProxyDenied(reason)
 		}
@@ -349,6 +370,43 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 		if err := p.Store.InsertCall(ctx, entry); err != nil {
 			p.Metrics.CallLogError()
 			log.Error("writing call_log", "err", err)
+		}
+	}()
+}
+
+// recordBlocked writes a call refused because the service is unavailable to
+// the call log, so the panel shows it next to the calls that went through.
+func (p *Proxy) recordBlocked(r *http.Request, consumer store.Consumer, svc store.Service, connID, protocol, reason string) {
+	info := obs.FromContext(r.Context())
+	method := ""
+	switch protocol {
+	case "rest":
+		method = r.Method + " /" + r.PathValue("path")
+	case "mcp":
+		method = r.Header.Get("Mcp-Method")
+	}
+	if strings.HasSuffix(r.URL.Path, "/agent-card.json") {
+		method = "GET agent-card"
+	}
+	entry := store.CallLog{
+		ConsumerKind: consumer.Kind, ConsumerID: consumer.ID, TargetServiceID: svc.ID, Protocol: protocol,
+		Method: method, StatusCode: http.StatusServiceUnavailable, RequestID: info.RequestID, TraceID: info.TraceID,
+		Error: "blocked: service unavailable (" + reason + ")",
+	}
+	if connID != "" {
+		entry.ConnectionID = &connID
+	}
+	keys := obs.Keys(svc.ID, connID)
+	p.Live.Start(keys)
+	p.Live.Done(keys, true)
+	obs.Logger(r.Context(), p.Log).Info("call blocked", "service", svc.Namespace+"/"+svc.Alias,
+		"consumer", consumer.Ref(), "reason", reason)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := p.Store.InsertCall(ctx, entry); err != nil {
+			p.Metrics.CallLogError()
+			p.Log.Error("writing call_log", "err", err)
 		}
 	}()
 }
