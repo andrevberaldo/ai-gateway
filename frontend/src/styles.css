@@ -55,14 +55,6 @@ select:not([class*="Mui"]) {
 
 
 /* graphs */
-.flow {
-  height: 460px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.flow.tall {
-  height: 70vh;
-}
 
 .gw-node {
   width: 200px;

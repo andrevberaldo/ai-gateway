@@ -22,3 +22,24 @@ export function groupGraph(g: GraphDTO, search = ""): Record<Group, Row[]> {
   for (const k of GROUPS) out[k].sort((a, b) => a.node.data.alias.localeCompare(b.node.data.alias));
   return out;
 }
+
+/**
+ * Nodes whose alias or name match the search, plus their direct neighbors, so
+ * a match is shown with its connections. An empty search keeps everything.
+ */
+export function filterGraph(g: GraphDTO, search: string): GraphDTO {
+  const q = search.trim().toLowerCase();
+  if (!q) return g;
+  const hits = new Set(
+    g.nodes.filter((n) => `${n.data.namespace}/${n.data.alias} ${n.data.name}`.toLowerCase().includes(q)).map((n) => n.id),
+  );
+  const keep = new Set(hits);
+  for (const e of g.edges) {
+    if (hits.has(e.source)) keep.add(e.target);
+    if (hits.has(e.target)) keep.add(e.source);
+  }
+  return {
+    nodes: g.nodes.filter((n) => keep.has(n.id)),
+    edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)),
+  };
+}
