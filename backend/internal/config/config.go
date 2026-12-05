@@ -11,7 +11,7 @@ import (
 )
 
 type Config struct {
-	Addr                 string        // GATEWAY_ADDR, ex.: ":8080"
+	Addr                 string        // GATEWAY_ADDR, ex.: ":8080"; sem ele, usa ":$PORT" (Railway)
 	PublicURL            string        // GATEWAY_PUBLIC_URL, usado nos cards virtuais
 	DatabaseURL          string        // DATABASE_URL
 	SecretKey            [32]byte      // derivada de GATEWAY_SECRET_KEY; criptografa credenciais de saída
@@ -28,7 +28,7 @@ type Config struct {
 
 func Load() (Config, error) {
 	c := Config{
-		Addr:                   env("GATEWAY_ADDR", ":8080"),
+		Addr:                   env("GATEWAY_ADDR", ":"+env("PORT", "8080")),
 		PublicURL:              strings.TrimRight(env("GATEWAY_PUBLIC_URL", "http://localhost:8080"), "/"),
 		DatabaseURL:            env("DATABASE_URL", "postgres://gateway:gateway@localhost:5432/gateway?sslmode=disable"),
 		AllowPrivateNetworks:   envBool("ALLOW_PRIVATE_NETWORKS", false),

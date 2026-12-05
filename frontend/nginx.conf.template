@@ -1,13 +1,18 @@
 # Painel estático; /api e /s vão para o gateway. Sem buffer, para o SSE passar.
+# Na subida, a imagem do nginx preenche a porta e o upstream com as variáveis de
+# ambiente PORT e GATEWAY_UPSTREAM. Os padrões (80 e http://gateway:8080) servem o
+# docker-compose; no Railway, PORT vem da plataforma e GATEWAY_UPSTREAM aponta para
+# a rede privada.
 server {
-    listen 80;
+    listen ${PORT};
     root /usr/share/nginx/html;
 
     location ~ ^/(api|s)/ {
-        proxy_pass http://gateway:8080;
+        proxy_pass ${GATEWAY_UPSTREAM};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
         proxy_buffering off;
         proxy_read_timeout 1h;
     }

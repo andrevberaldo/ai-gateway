@@ -83,7 +83,7 @@ Testes: `go test ./...` em `backend/`, e `npm test` e `npm run build` em `fronte
 | Variável | Padrão | Para quê |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://gateway:gateway@localhost:5432/gateway?sslmode=disable` | Postgres |
-| `GATEWAY_ADDR` | `:8080` | Endereço de escuta |
+| `GATEWAY_ADDR` | `:$PORT`, ou `:8080` | Endereço de escuta |
 | `GATEWAY_PUBLIC_URL` | `http://localhost:8080` | Base dos endereços `/s/...` e dos cards virtuais |
 | `GATEWAY_SECRET_KEY` | obrigatória (16+ caracteres) | Criptografa (AES-GCM) as credenciais que o gateway usa para chamar os serviços |
 | `ALLOW_PRIVATE_NETWORKS` | `false` | Libera destinos em rede privada ou loopback. Desligado, bloqueia SSRF. Ligue só em desenvolvimento |
@@ -91,6 +91,36 @@ Testes: `go test ./...` em `backend/`, e `npm test` e `npm run build` em `fronte
 | `SESSION_TTL` | `12h` | Duração da sessão do painel |
 | `COOKIE_SECURE` | `false` | Use `true` atrás de HTTPS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | vazio, vazio, `admin` | Admin criado na primeira subida, quando ainda não há usuários |
+
+## Deploy no Railway
+
+São três serviços num projeto do Railway: **Postgres**, **gateway** e **panel**. Só o painel
+fica público. O nginx dele repassa `/api` e `/s` para o gateway pela rede privada, então o
+painel, a API e o proxy dos serviços ficam no mesmo domínio.
+
+| Serviço | Root Directory | Config file | Domínio público |
+|---|---|---|---|
+| gateway | `/backend` | `/backend/railway.json` | não |
+| panel | `/frontend` | `/frontend/railway.json` | sim |
+
+Variáveis do **gateway**:
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `PORT` | `8080` |
+| `GATEWAY_SECRET_KEY` | `${{secret(48)}}` (não troque depois: ela decifra as credenciais salvas) |
+| `GATEWAY_PUBLIC_URL` | `https://${{panel.RAILWAY_PUBLIC_DOMAIN}}` |
+| `COOKIE_SECURE` | `true` |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | admin da primeira subida |
+
+Variáveis do **panel**:
+
+| Variável | Valor |
+|---|---|
+| `GATEWAY_UPSTREAM` | `http://${{gateway.RAILWAY_PRIVATE_DOMAIN}}:8080` |
+
+`ALLOW_PRIVATE_NETWORKS` fica desligado: os serviços registrados precisam ter URL pública.
 
 ## Registrar um serviço
 
