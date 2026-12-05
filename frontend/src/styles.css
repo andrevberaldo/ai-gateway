@@ -52,36 +52,7 @@ select:not([class*="Mui"]) {
 }
 
 
-dl.props {
-  display: grid;
-  grid-template-columns: minmax(120px, 200px) 1fr;
-  gap: 6px 16px;
-  margin: 0;
-}
-dl.props dt {
-  color: var(--muted);
-}
-dl.props dd {
-  margin: 0;
-  min-width: 0;
-}
-@media (max-width: 639px) {
-  dl.props {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-  dl.props dd {
-    margin-bottom: 8px;
-  }
-}
 
-pre {
-  max-height: 400px;
-  overflow: auto;
-  background: var(--bg);
-  padding: 12px;
-  font-size: 12px;
-}
 
 /* graphs */
 .flow {
@@ -91,21 +62,6 @@ pre {
 }
 .flow.tall {
   height: 70vh;
-}
-.toolbar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-}
-.side-panel {
-  margin-top: 12px;
-}
-.side-panel h3 {
-  flex: 1;
-  margin: 0;
-  font-size: 16px;
 }
 
 .gw-node {

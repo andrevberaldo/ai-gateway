@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Background, Controls, ReactFlow, type Edge } from "@xyflow/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button, useColorScheme } from "@mui/material";
+import { Chip, Stack, TextField, Typography, useColorScheme } from "@mui/material";
 import { useDialogs } from "../ui";
-import { CallsList } from "./CallsList";
-import { api, type CallLog, type GraphDTO, type GraphEdgeDTO, type ServiceType } from "../api";
+import { ConnectionCallsSheet } from "./ConnectionCallsSheet";
+import { api, type GraphDTO, type GraphEdgeDTO, type ServiceType } from "../api";
 import { agentLayout } from "../layout";
 import { ErrorText } from "./common";
 import { nodeTypes, toFlowEdges, toFlowNodes } from "./graph";
@@ -75,30 +75,42 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
 
   return (
     <div className="agent-graph">
-      <div className="toolbar">
-        {TYPES.map((type) => (
-          <label key={type}>
-            <input
-              type="checkbox"
-              checked={types.has(type)}
-              onChange={() => {
-                const next = new Set(types);
-                if (next.has(type)) next.delete(type);
-                else next.add(type);
-                setTypes(next);
-              }}
-            />{" "}
-            {t(`types.${type}`)}
-          </label>
-        ))}
-        <input placeholder={t("agentGraph.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <span className="muted">
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 1.5, alignItems: { sm: "center" } }}>
+        <Stack direction="row" spacing={1}>
+          {TYPES.map((type) => {
+            const on = types.has(type);
+            return (
+              <Chip
+                key={type}
+                label={t(`types.${type}`)}
+                clickable
+                color={on ? "primary" : "default"}
+                variant={on ? "filled" : "outlined"}
+                aria-pressed={on}
+                onClick={() => {
+                  const next = new Set(types);
+                  if (next.has(type)) next.delete(type);
+                  else next.add(type);
+                  setTypes(next);
+                }}
+              />
+            );
+          })}
+        </Stack>
+        <TextField
+          size="small"
+          placeholder={t("agentGraph.searchPlaceholder")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          sx={{ flexGrow: 1, maxWidth: { sm: 280 } }}
+        />
+        <Typography variant="body2" color="text.secondary">
           {t("agentGraph.counts", { enabled: counts.outbound, available: counts.available, inbound: counts.inbound })}
-        </span>
-      </div>
+        </Typography>
+      </Stack>
       <div className="flow">
         <ReactFlow
-            forceColorMode={colorScheme ?? "light"}
+          forceColorMode={colorScheme ?? "light"}
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -114,33 +126,11 @@ export function AgentGraph({ serviceId }: { serviceId: string }) {
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>
-      {selected?.connection_id && <ConnectionCalls connectionId={selected.connection_id} onClose={() => setSelected(null)} />}
-    </div>
-  );
-}
-
-function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const calls = useQuery({
-    queryKey: ["calls", connectionId],
-    queryFn: () => api.get<CallLog[]>(`/api/v1/calls?connection_id=${connectionId}&limit=20`),
-  });
-  const disable = useMutation({
-    mutationFn: () => api.patch(`/api/v1/connections/${connectionId}`, { status: "inactive" }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["graph"] });
-      onClose();
-    },
-  });
-  return (
-    <div className="side-panel">
-      <div className="row">
-        <h3>{t("agentGraph.lastCalls")}</h3>
-        <Button size="small" variant="outlined" onClick={() => disable.mutate()}>{t("agentGraph.disableConnection")}</Button>
-        <Button size="small" variant="outlined" onClick={onClose}>{t("common.close")}</Button>
-      </div>
-      <CallsList calls={calls.data} loading={calls.isLoading} layout="cards" />
+      <ConnectionCallsSheet
+        connectionId={selected?.connection_id ?? null}
+        title={t("agentGraph.lastCalls")}
+        onClose={() => setSelected(null)}
+      />
     </div>
   );
 }
