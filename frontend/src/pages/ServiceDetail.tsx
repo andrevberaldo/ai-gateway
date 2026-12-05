@@ -34,12 +34,13 @@ import { api, type ServiceDetail } from "../api";
 import { useUser } from "../App";
 import { ServiceConnections } from "../components/ServiceConnections";
 import { ServiceHealthCard } from "../components/ServiceHealthCard";
+import { ObservabilityDashboard } from "../observability/ObservabilityDashboard";
 import { ErrorText, SecretBox } from "../components/common";
 import { formatDateTime } from "../i18n/format";
 import { CopyField, HealthChip, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, type RowAction } from "../ui";
 
-type TabKey = "overview" | "connections" | "descriptor";
-const TABS: TabKey[] = ["overview", "connections", "descriptor"];
+type TabKey = "overview" | "metrics" | "connections" | "descriptor";
+const TABS: TabKey[] = ["overview", "metrics", "connections", "descriptor"];
 
 export function ServiceDetailPage() {
   const { t } = useTranslation();
@@ -164,10 +165,12 @@ export function ServiceDetailPage() {
       <Tabs
         value={tab}
         onChange={(_, v: TabKey) => setParams(v === "overview" ? {} : { tab: v }, { replace: true })}
-        variant="fullWidth"
-        sx={{ borderBottom: 1, borderColor: "divider", maxWidth: { md: 480 } }}
+        variant="scrollable"
+        scrollButtons={false}
+        sx={{ borderBottom: 1, borderColor: "divider" }}
       >
         <Tab value="overview" label={t("serviceDetail.tabs.overview")} />
+        <Tab value="metrics" label={t("serviceDetail.tabs.metrics")} />
         <Tab value="connections" label={t("serviceDetail.tabs.connections")} />
         <Tab value="descriptor" label={t("serviceDetail.tabs.descriptor")} />
       </Tabs>
@@ -196,6 +199,8 @@ export function ServiceDetailPage() {
           <ServiceHealthCard service={s} canManage={canManage} />
         </Stack>
       )}
+
+      {tab === "metrics" && <ObservabilityDashboard scope={{ serviceId: s.id }} />}
 
       {tab === "connections" && <ServiceConnections serviceId={s.id} isAgent={s.type === "a2a"} />}
 

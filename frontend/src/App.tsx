@@ -12,6 +12,7 @@ import { GlobalGraphPage } from "./pages/GlobalGraph";
 import { ConnectionsPage } from "./pages/Connections";
 import { ClientsPage } from "./pages/Clients";
 import { CallsPage } from "./pages/Calls";
+import { ObservabilityPage } from "./pages/Observability";
 import { TokensPage } from "./pages/Tokens";
 import { UsersPage } from "./pages/Users";
 
@@ -63,6 +64,7 @@ export function App() {
         <Route path="/graph" element={<GlobalGraphPage />} />
         <Route path="/connections" element={<ConnectionsPage />} />
         <Route path="/clients" element={<ClientsPage />} />
+        <Route path="/observability" element={<ObservabilityPage />} />
         <Route path="/calls" element={<CallsPage />} />
         <Route path="/tokens" element={<TokensPage />} />
         <Route path="/users" element={<UsersPage />} />
