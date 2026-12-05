@@ -1,18 +1,10 @@
+import { useState } from "react";
 import { Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { CallLog } from "../api";
 import { DataList, EmptyState, RelativeTime, TypeChip } from "../ui";
-
-function StatusCode({ code }: { code: number }) {
-  return (
-    <Typography
-      variant="mono"
-      sx={{ color: code >= 500 ? "error.main" : code >= 400 ? "warning.dark" : "success.dark", fontWeight: 600 }}
-    >
-      {code}
-    </Typography>
-  );
-}
+import { CallDetailSheet } from "./CallDetailSheet";
+import { StatusCode } from "./StatusCode";
 
 /** Call log: a table on desktop, cards on phones (or always cards inside a side panel). */
 export function CallsList({
@@ -25,42 +17,47 @@ export function CallsList({
   layout?: "auto" | "cards";
 }) {
   const { t } = useTranslation();
+  const [selected, setSelected] = useState<CallLog | null>(null);
   return (
-    <DataList
-      label={t("calls.title")}
-      rows={calls}
-      loading={loading}
-      layout={layout}
-      rowKey={(c) => c.id}
-      columns={[
-        { key: "when", header: t("calls.columns.when"), render: (c) => <RelativeTime iso={c.created_at} /> },
-        { key: "protocol", header: t("calls.columns.protocol"), render: (c) => <TypeChip type={c.protocol} /> },
-        { key: "method", header: t("calls.columns.method"), render: (c) => <Typography variant="mono">{c.method}</Typography> },
-        { key: "status", header: t("calls.columns.status"), render: (c) => <StatusCode code={c.status_code} /> },
-        { key: "latency", header: t("calls.columns.latency"), align: "right", render: (c) => t("calls.latency", { value: c.latency_ms }) },
-        {
-          key: "error",
-          header: t("calls.columns.error"),
-          render: (c) => (
-            <Typography variant="body2" color="error" sx={{ maxWidth: 280 }} noWrap title={c.error}>
-              {c.error}
-            </Typography>
+    <>
+      <DataList
+        onRowClick={setSelected}
+        label={t("calls.title")}
+        rows={calls}
+        loading={loading}
+        layout={layout}
+        rowKey={(c) => c.id}
+        columns={[
+          { key: "when", header: t("calls.columns.when"), render: (c) => <RelativeTime iso={c.created_at} /> },
+          { key: "protocol", header: t("calls.columns.protocol"), render: (c) => <TypeChip type={c.protocol} /> },
+          { key: "method", header: t("calls.columns.method"), render: (c) => <Typography variant="mono">{c.method}</Typography> },
+          { key: "status", header: t("calls.columns.status"), render: (c) => <StatusCode code={c.status_code} /> },
+          { key: "latency", header: t("calls.columns.latency"), align: "right", render: (c) => t("calls.latency", { value: c.latency_ms }) },
+          {
+            key: "error",
+            header: t("calls.columns.error"),
+            render: (c) => (
+              <Typography variant="body2" color="error" sx={{ maxWidth: 280 }} noWrap title={c.error}>
+                {c.error}
+              </Typography>
+            ),
+          },
+        ]}
+        card={(c) => ({
+          title: <Typography variant="mono" sx={{ fontWeight: 600 }}>{c.method}</Typography>,
+          trailing: <StatusCode code={c.status_code} />,
+          subtitle: c.error ? <Typography component="span" variant="body2" color="error">{c.error}</Typography> : undefined,
+          meta: (
+            <>
+              <TypeChip type={c.protocol} />
+              <span>{t("calls.latency", { value: c.latency_ms })}</span>
+              <RelativeTime iso={c.created_at} />
+            </>
           ),
-        },
-      ]}
-      card={(c) => ({
-        title: <Typography variant="mono" sx={{ fontWeight: 600 }}>{c.method}</Typography>,
-        trailing: <StatusCode code={c.status_code} />,
-        subtitle: c.error ? <Typography component="span" variant="body2" color="error">{c.error}</Typography> : undefined,
-        meta: (
-          <>
-            <TypeChip type={c.protocol} />
-            <span>{t("calls.latency", { value: c.latency_ms })}</span>
-            <RelativeTime iso={c.created_at} />
-          </>
-        ),
-      })}
-      empty={<EmptyState title={t("calls.empty")} />}
-    />
+        })}
+        empty={<EmptyState title={t("calls.empty")} />}
+      />
+      <CallDetailSheet call={selected} onClose={() => setSelected(null)} />
+    </>
   );
 }

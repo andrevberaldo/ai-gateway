@@ -48,6 +48,7 @@ export function DataList<T>({
   rowKey,
   card,
   href,
+  onRowClick,
   actions,
   empty,
   layout = "auto",
@@ -59,6 +60,8 @@ export function DataList<T>({
   rowKey: (row: T) => string | number;
   card: (row: T) => CardView;
   href?: (row: T) => string;
+  /** Called when a row is tapped, for rows that open a sheet instead of a page. */
+  onRowClick?: (row: T) => void;
   actions?: (row: T) => RowAction[];
   empty: ReactNode;
   /** "cards" keeps the card layout on every screen size (e.g. inside a side panel). */
@@ -100,12 +103,13 @@ export function DataList<T>({
           <TableBody>
             {rows.map((row) => {
               const to = href?.(row);
+              const open = to ? () => navigate(to) : onRowClick ? () => onRowClick(row) : undefined;
               return (
                 <TableRow
                   key={rowKey(row)}
-                  hover={!!to}
-                  onClick={to ? () => navigate(to) : undefined}
-                  sx={{ cursor: to ? "pointer" : undefined, "&:last-child td": { borderBottom: 0 } }}
+                  hover={!!open}
+                  onClick={open}
+                  sx={{ cursor: open ? "pointer" : undefined, "&:last-child td": { borderBottom: 0 } }}
                 >
                   {columns.map((c) => (
                     <TableCell key={c.key} align={c.align}>
@@ -159,6 +163,10 @@ export function DataList<T>({
           <Card component="li" key={rowKey(row)} variant="outlined" sx={{ display: "flex", alignItems: "center" }}>
             {to ? (
               <CardActionArea component={RouterLink} to={to} sx={{ flexGrow: 1, minWidth: 0 }}>
+                {body}
+              </CardActionArea>
+            ) : onRowClick ? (
+              <CardActionArea onClick={() => onRowClick(row)} sx={{ flexGrow: 1, minWidth: 0 }}>
                 {body}
               </CardActionArea>
             ) : (

@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AppBar,
   BottomNavigation,
   BottomNavigationAction,
   Box,
+  CircularProgress,
   Drawer,
   List,
   ListItemButton,
@@ -23,9 +25,37 @@ import type { User } from "../api";
 import { ResponsiveSheet } from "../ui";
 import { AccountMenu } from "./AccountMenu";
 import { activeItem, visibleItems, type NavItem } from "./navItems";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 export const SIDEBAR_WIDTH = 240;
 const MORE = "more";
+export const MAIN_ID = "main";
+
+/** First focusable element: jumps keyboard and screen reader users past the navigation. */
+function SkipLink() {
+  const { t } = useTranslation();
+  return (
+    <Box
+      component="a"
+      href={`#${MAIN_ID}`}
+      sx={{
+        position: "absolute",
+        left: 8,
+        top: -48,
+        zIndex: (th) => th.zIndex.tooltip,
+        px: 2,
+        py: 1,
+        borderRadius: 1,
+        bgcolor: "primary.main",
+        color: "primary.contrastText",
+        textDecoration: "none",
+        "&:focus": { top: 8 },
+      }}
+    >
+      {t("nav.skipToContent")}
+    </Box>
+  );
+}
 
 function Brand() {
   const { t } = useTranslation();
@@ -81,10 +111,18 @@ export function AppShell({ user, onSignOut, children }: { user: User; onSignOut:
   const secondary = items.filter((i) => !i.primary);
   const active = activeItem(pathname, items);
   const title = active ? t(`nav.${active.key}`) : t("common.appName");
+  const qc = useQueryClient();
+  const refresh = useCallback(() => qc.refetchQueries({ type: "active" }), [qc]);
+  const { pull, refreshing, ready } = usePullToRefresh(refresh, !desktop);
+
+  useEffect(() => {
+    document.title = active ? `${title} · ${t("common.appName")}` : t("common.appName");
+  }, [active, title, t]);
 
   if (desktop) {
     return (
       <Box sx={{ display: "flex", minHeight: "100dvh" }}>
+        <SkipLink />
         <Drawer
           variant="permanent"
           sx={{
@@ -103,7 +141,7 @@ export function AppShell({ user, onSignOut, children }: { user: User; onSignOut:
             <AccountMenu user={user} onSignOut={onSignOut} expanded />
           </Box>
         </Drawer>
-        <Box component="main" className="page" sx={{ flex: 1, minWidth: 0 }}>
+        <Box component="main" id={MAIN_ID} tabIndex={-1} className="page" sx={{ flex: 1, minWidth: 0, outline: "none" }}>
           {children}
         </Box>
       </Box>
@@ -114,6 +152,7 @@ export function AppShell({ user, onSignOut, children }: { user: User; onSignOut:
 
   return (
     <Box sx={{ minHeight: "100dvh", pb: "calc(56px + env(safe-area-inset-bottom))" }}>
+      <SkipLink />
       <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider" }}>
         <Toolbar sx={{ gap: 1 }}>
           <Typography component="h1" variant="h6" noWrap sx={{ flex: 1, fontSize: 18 }}>
@@ -122,7 +161,21 @@ export function AppShell({ user, onSignOut, children }: { user: User; onSignOut:
           <AccountMenu user={user} onSignOut={onSignOut} />
         </Toolbar>
       </AppBar>
-      <Box component="main" className="page">
+      {(pull > 0 || refreshing) && (
+        <Box
+          role="status"
+          aria-label={t("nav.refreshing")}
+          sx={{ display: "flex", justifyContent: "center", height: refreshing ? 48 : pull, alignItems: "center", overflow: "hidden" }}
+        >
+          <CircularProgress
+            size={24}
+            variant={refreshing ? "indeterminate" : "determinate"}
+            value={refreshing ? undefined : Math.min(100, (pull / 54) * 100)}
+            sx={{ opacity: ready || refreshing ? 1 : 0.5 }}
+          />
+        </Box>
+      )}
+      <Box component="main" id={MAIN_ID} tabIndex={-1} className="page" sx={{ outline: "none" }}>
         {children}
       </Box>
       <Paper
