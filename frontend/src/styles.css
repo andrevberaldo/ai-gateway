@@ -17,8 +17,9 @@
   --danger: var(--mui-palette-error-main);
 }
 
-input,
-select {
+/* Plain inputs still left in the graph views; MUI inputs have their own styles. */
+input:not([class*="Mui"]),
+select:not([class*="Mui"]) {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 6px 8px;
@@ -44,46 +45,12 @@ select {
   margin-bottom: 12px;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-th,
-td {
-  text-align: left;
-  padding: 8px;
-  border-bottom: 1px solid var(--line);
-}
-th {
-  color: var(--muted);
-  font-weight: 600;
-}
-td.row {
-  margin: 0;
-}
-td a {
-  color: var(--accent);
-}
 
 .muted {
   color: var(--muted);
   font-size: 14px;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-  align-items: end;
-}
-.form-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-}
 
 dl.props {
   display: grid;
@@ -200,15 +167,9 @@ pre {
   stroke: var(--mui-palette-grey-400);
 }
 
-/* Until phase 5 brings card lists, wide tables scroll sideways on phones. */
 @media (max-width: 767px) {
   .page {
-    padding: 16px 12px;
+    padding: 16px 12px 88px;
     gap: 12px;
-  }
-  table {
-    display: block;
-    overflow-x: auto;
-    white-space: nowrap;
   }
 }

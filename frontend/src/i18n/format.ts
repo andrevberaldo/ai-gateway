@@ -1,5 +1,6 @@
 import i18n from "./index";
 import { ApiError } from "../api";
+import { relativeTime } from "./relative";
 
 /** Formats an ISO date and time in the current language. */
 export function formatDateTime(iso: string): string {
@@ -21,4 +22,9 @@ export function errorMessage(err: unknown): string {
     return err.message || i18n.t("errors.generic");
   }
   return err instanceof Error && err.message ? err.message : i18n.t("errors.generic");
+}
+
+/** "3 minutes ago", "in 2 days", "now", in the current language. */
+export function formatRelative(iso: string, now: number = Date.now()): string {
+  return relativeTime(iso, i18n.language, now);
 }

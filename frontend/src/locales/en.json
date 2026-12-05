@@ -16,7 +16,10 @@
     "copyNow": "Copy it now: this value will not be shown again.",
     "confirmRemove": "Remove {{name}}?",
     "confirm": "Confirm",
-    "save": "Save"
+    "save": "Save",
+    "actions": "Actions",
+    "all": "All",
+    "created": "Created"
   },
   "languages": {
     "en": "English",
@@ -90,7 +93,9 @@
       "validating": "Validating descriptor...",
       "submit": "Register"
     },
-    "agentApiKey": "Agent API key"
+    "agentApiKey": "Agent API key",
+    "empty": "No services yet",
+    "emptyHint": "Register an MCP server or a REST API here. A2A agents register themselves with a registration token."
   },
   "serviceDetail": {
     "approve": "Approve",
@@ -155,7 +160,12 @@
       "consumer": "Consumer",
       "target": "Target",
       "status": "Status"
-    }
+    },
+    "empty": "No connections yet",
+    "emptyHint": "A connection lets an agent or an external client call a service through the gateway.",
+    "from": "from {{name}}",
+    "filterActive": "Active",
+    "filterInactive": "Inactive"
   },
   "clients": {
     "title": "External clients",
@@ -171,6 +181,13 @@
       "name": "Name",
       "type": "Type",
       "status": "Status"
+    },
+    "empty": "No external clients yet",
+    "emptyHint": "Apps or people that call your services with their own API key.",
+    "form": {
+      "alias": "Alias",
+      "name": "Name",
+      "kind": "Type"
     }
   },
   "tokens": {
@@ -197,6 +214,16 @@
       "usage": "Usage",
       "expires": "Expires",
       "state": "State"
+    },
+    "empty": "No registration tokens yet",
+    "emptyHint": "Agents use a registration token to register themselves in the gateway.",
+    "confirmRevoke": "Revoke this token? Agents can no longer register with it.",
+    "untitled": "Untitled token",
+    "form": {
+      "description": "Description",
+      "autoApprove": "Approve services automatically",
+      "singleUse": "Single use",
+      "validity": "Validity (hours)"
     }
   },
   "users": {
@@ -212,6 +239,12 @@
       "email": "Email",
       "namespace": "Namespace",
       "role": "Role"
+    },
+    "empty": "No users yet",
+    "form": {
+      "email": "Email",
+      "handle": "Handle",
+      "password": "Password (at least 8 characters)"
     }
   },
   "errors": {

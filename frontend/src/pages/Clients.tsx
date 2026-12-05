@@ -1,10 +1,25 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useDialogs } from "../ui";
-import { Button } from "@mui/material";
+import { Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import KeyIcon from "@mui/icons-material/KeyOutlined";
+import BlockIcon from "@mui/icons-material/Block";
+import CheckIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
+import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import { api, ref, type Client } from "../api";
-import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
+import { ErrorText, SecretBox } from "../components/common";
+import {
+  DataList,
+  EmptyState,
+  PageHeader,
+  PrimaryAction,
+  RelativeTime,
+  ResponsiveSheet,
+  StatusChip,
+  TypeChip,
+  useDialogs,
+} from "../ui";
 
 /** External clients: apps or users that consume services with their own API key. */
 export function ClientsPage() {
@@ -12,18 +27,10 @@ export function ClientsPage() {
   const { confirm } = useDialogs();
   const qc = useQueryClient();
   const clients = useQuery({ queryKey: ["clients"], queryFn: () => api.get<Client[]>("/api/v1/clients") });
-  const [form, setForm] = useState({ alias: "", name: "", kind: "app" });
+  const [adding, setAdding] = useState(false);
   const [secret, setSecret] = useState("");
   const invalidate = () => qc.invalidateQueries({ queryKey: ["clients"] });
 
-  const create = useMutation({
-    mutationFn: () => api.post<{ api_key: string }>("/api/v1/clients", form),
-    onSuccess: (r) => {
-      setSecret(r.api_key);
-      setForm({ alias: "", name: "", kind: "app" });
-      invalidate();
-    },
-  });
   const rotate = useMutation({
     mutationFn: (id: string) => api.post<{ api_key: string }>(`/api/v1/clients/${id}/credentials`),
     onSuccess: (r) => setSecret(r.api_key),
@@ -34,54 +41,123 @@ export function ClientsPage() {
   });
   const remove = useMutation({ mutationFn: (id: string) => api.del(`/api/v1/clients/${id}`), onSuccess: invalidate });
 
+  const actions = (c: Client) => [
+    { label: t("clients.newApiKey"), icon: <KeyIcon fontSize="small" />, onClick: () => rotate.mutate(c.id) },
+    c.status === "active"
+      ? { label: t("common.disable"), icon: <BlockIcon fontSize="small" />, onClick: () => toggle.mutate(c) }
+      : { label: t("common.enable"), icon: <CheckIcon fontSize="small" />, onClick: () => toggle.mutate(c) },
+    {
+      label: t("common.remove"),
+      icon: <DeleteIcon fontSize="small" />,
+      danger: true,
+      onClick: async () => {
+        if (await confirm({ title: t("common.confirmRemove", { name: ref(c) }), confirmLabel: t("common.remove"), danger: true }))
+          remove.mutate(c.id);
+      },
+    },
+  ];
+
   return (
-    <Section title={t("clients.title")}>
+    <>
+      <PageHeader
+        title={t("clients.title")}
+        subtitle={t("clients.emptyHint")}
+        actions={<PrimaryAction label={t("clients.create")} icon={<AddIcon />} onClick={() => setAdding(true)} />}
+      />
       {secret && <SecretBox label={t("clients.apiKey")} value={secret} onClose={() => setSecret("")} />}
-      <div className="row">
-        <input placeholder={t("clients.aliasPlaceholder")} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} />
-        <input placeholder={t("clients.namePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-          <option value="app">{t("clients.kindApp")}</option>
-          <option value="user">{t("clients.kindUser")}</option>
-        </select>
-        <Button size="small" variant="outlined" disabled={!form.alias} onClick={() => create.mutate()}>
-          {t("clients.create")}
-        </Button>
-      </div>
       <ErrorText error={clients.error} />
-      <table>
-        <thead>
-          <tr>
-            <th>{t("clients.columns.address")}</th>
-            <th>{t("clients.columns.name")}</th>
-            <th>{t("clients.columns.type")}</th>
-            <th>{t("clients.columns.status")}</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {clients.data?.map((c) => (
-            <tr key={c.id}>
-              <td>{ref(c)}</td>
-              <td>{c.name}</td>
-              <td>{t(`types.${c.kind}`)}</td>
-              <td>
-                <StatusBadge status={c.status} />
-              </td>
-              <td className="row">
-                <Button size="small" variant="outlined" onClick={() => rotate.mutate(c.id)}>{t("clients.newApiKey")}</Button>
-                <Button size="small" variant="outlined" onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</Button>
-                <Button size="small" color="error" onClick={async () =>
-                    (await confirm({ title: t("common.confirmRemove", { name: ref(c) }), confirmLabel: t("common.remove"), danger: true })) &&
-                    remove.mutate(c.id)
-                  }>
-                  {t("common.remove")}
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Section>
+      <DataList
+        label={t("clients.title")}
+        rows={clients.data}
+        loading={clients.isLoading}
+        rowKey={(c) => c.id}
+        actions={actions}
+        columns={[
+          {
+            key: "name",
+            header: t("clients.columns.name"),
+            render: (c) => (
+              <>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {c.name || c.alias}
+                </Typography>
+                <Typography variant="mono" component="div" color="text.secondary">
+                  {ref(c)}
+                </Typography>
+              </>
+            ),
+          },
+          { key: "type", header: t("clients.columns.type"), render: (c) => <TypeChip type={c.kind} /> },
+          { key: "status", header: t("clients.columns.status"), render: (c) => <StatusChip status={c.status} /> },
+          { key: "created", header: t("common.created"), render: (c) => <RelativeTime iso={c.created_at} /> },
+        ]}
+        card={(c) => ({
+          title: c.name || c.alias,
+          subtitle: <Typography variant="mono">{ref(c)}</Typography>,
+          trailing: <StatusChip status={c.status} />,
+          meta: (
+            <>
+              <TypeChip type={c.kind} />
+              <RelativeTime iso={c.created_at} />
+            </>
+          ),
+        })}
+        empty={
+          <EmptyState
+            title={t("clients.empty")}
+            action={
+              <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+                {t("clients.create")}
+              </Button>
+            }
+          />
+        }
+      />
+      <ResponsiveSheet open={adding} onClose={() => setAdding(false)} title={t("clients.create")}>
+        <ClientForm
+          onDone={(key) => {
+            setAdding(false);
+            setSecret(key);
+            invalidate();
+          }}
+        />
+      </ResponsiveSheet>
+    </>
+  );
+}
+
+function ClientForm({ onDone }: { onDone: (apiKey: string) => void }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({ alias: "", name: "", kind: "app" });
+  const create = useMutation({
+    mutationFn: () => api.post<{ api_key: string }>("/api/v1/clients", form),
+    onSuccess: (r) => onDone(r.api_key),
+  });
+  return (
+    <Stack
+      component="form"
+      spacing={2}
+      sx={{ pt: 1 }}
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        create.mutate();
+      }}
+    >
+      <TextField
+        label={t("clients.form.alias")}
+        value={form.alias}
+        onChange={(e) => setForm({ ...form, alias: e.target.value })}
+        required
+        autoCapitalize="none"
+      />
+      <TextField label={t("clients.form.name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      <TextField select label={t("clients.form.kind")} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+        <MenuItem value="app">{t("clients.kindApp")}</MenuItem>
+        <MenuItem value="user">{t("clients.kindUser")}</MenuItem>
+      </TextField>
+      <Button type="submit" variant="contained" size="large" disabled={create.isPending}>
+        {t("clients.create")}
+      </Button>
+    </Stack>
   );
 }

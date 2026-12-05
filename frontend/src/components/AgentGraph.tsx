@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button, useColorScheme } from "@mui/material";
 import { useDialogs } from "../ui";
+import { CallsList } from "./CallsList";
 import { api, type CallLog, type GraphDTO, type GraphEdgeDTO, type ServiceType } from "../api";
-import { formatDateTime } from "../i18n/format";
 import { agentLayout } from "../layout";
 import { ErrorText } from "./common";
 import { nodeTypes, toFlowEdges, toFlowNodes } from "./graph";
@@ -140,38 +140,8 @@ function ConnectionCalls({ connectionId, onClose }: { connectionId: string; onCl
         <Button size="small" variant="outlined" onClick={() => disable.mutate()}>{t("agentGraph.disableConnection")}</Button>
         <Button size="small" variant="outlined" onClick={onClose}>{t("common.close")}</Button>
       </div>
-      <CallsTable calls={calls.data ?? []} />
+      <CallsList calls={calls.data} loading={calls.isLoading} layout="cards" />
     </div>
   );
 }
 
-export function CallsTable({ calls }: { calls: CallLog[] }) {
-  const { t } = useTranslation();
-  if (!calls.length) return <p className="muted">{t("calls.empty")}</p>;
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>{t("calls.columns.when")}</th>
-          <th>{t("calls.columns.protocol")}</th>
-          <th>{t("calls.columns.method")}</th>
-          <th>{t("calls.columns.status")}</th>
-          <th>{t("calls.columns.latency")}</th>
-          <th>{t("calls.columns.error")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {calls.map((c) => (
-          <tr key={c.id}>
-            <td>{formatDateTime(c.created_at)}</td>
-            <td>{c.protocol}</td>
-            <td>{c.method}</td>
-            <td>{c.status_code}</td>
-            <td>{t("calls.latency", { value: c.latency_ms })}</td>
-            <td>{c.error}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}

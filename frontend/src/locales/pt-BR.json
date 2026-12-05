@@ -16,7 +16,10 @@
     "copyNow": "Copie agora: este valor não aparece de novo.",
     "confirmRemove": "Remover {{name}}?",
     "confirm": "Confirmar",
-    "save": "Salvar"
+    "save": "Salvar",
+    "actions": "Ações",
+    "all": "Todos",
+    "created": "Criado"
   },
   "languages": {
     "en": "English",
@@ -90,7 +93,9 @@
       "validating": "Validando descritor...",
       "submit": "Cadastrar"
     },
-    "agentApiKey": "API key do agente"
+    "agentApiKey": "API key do agente",
+    "empty": "Nenhum serviço ainda",
+    "emptyHint": "Cadastre aqui um servidor MCP ou uma API REST. Agentes A2A se cadastram sozinhos com um token de registro."
   },
   "serviceDetail": {
     "approve": "Aprovar",
@@ -155,7 +160,12 @@
       "consumer": "Consumidor",
       "target": "Destino",
       "status": "Status"
-    }
+    },
+    "empty": "Nenhuma conexão ainda",
+    "emptyHint": "Uma conexão permite que um agente ou cliente externo chame um serviço pelo gateway.",
+    "from": "de {{name}}",
+    "filterActive": "Ativas",
+    "filterInactive": "Inativas"
   },
   "clients": {
     "title": "Clientes externos",
@@ -171,6 +181,13 @@
       "name": "Nome",
       "type": "Tipo",
       "status": "Status"
+    },
+    "empty": "Nenhum cliente externo ainda",
+    "emptyHint": "Apps ou pessoas que chamam seus serviços com uma chave de API própria.",
+    "form": {
+      "alias": "Alias",
+      "name": "Nome",
+      "kind": "Tipo"
     }
   },
   "tokens": {
@@ -197,6 +214,16 @@
       "usage": "Uso",
       "expires": "Expira",
       "state": "Situação"
+    },
+    "empty": "Nenhum token de registro ainda",
+    "emptyHint": "Agentes usam um token de registro para se cadastrar no gateway.",
+    "confirmRevoke": "Revogar este token? Agentes não poderão mais se cadastrar com ele.",
+    "untitled": "Token sem descrição",
+    "form": {
+      "description": "Descrição",
+      "autoApprove": "Aprovar serviços automaticamente",
+      "singleUse": "Uso único",
+      "validity": "Validade (horas)"
     }
   },
   "users": {
@@ -212,6 +239,12 @@
       "email": "E-mail",
       "namespace": "Namespace",
       "role": "Papel"
+    },
+    "empty": "Nenhum usuário ainda",
+    "form": {
+      "email": "Email",
+      "handle": "Handle",
+      "password": "Senha (mínimo 8 caracteres)"
     }
   },
   "errors": {
