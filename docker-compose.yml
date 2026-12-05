@@ -1,0 +1,60 @@
+# Sobe o gateway, o Postgres, o painel e os três serviços de exemplo.
+#   docker compose up --build
+#   painel: http://localhost:3000  (admin@example.com / admin12345)
+#   gateway: http://localhost:8080
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+      POSTGRES_DB: gateway
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway"]
+      interval: 2s
+      retries: 30
+
+  gateway:
+    build: ./backend
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable
+      GATEWAY_PUBLIC_URL: http://localhost:8080
+      GATEWAY_SECRET_KEY: ${GATEWAY_SECRET_KEY:-troque-esta-chave-em-producao}
+      # Os exemplos estão na rede interna do compose; em produção deixe false.
+      ALLOW_PRIVATE_NETWORKS: "true"
+      REFRESH_INTERVAL: 1m
+      BOOTSTRAP_ADMIN_EMAIL: admin@example.com
+      BOOTSTRAP_ADMIN_PASSWORD: admin12345
+      BOOTSTRAP_ADMIN_HANDLE: andre
+    ports: ["8080:8080"]
+
+  panel:
+    build: ./frontend
+    depends_on: [gateway]
+    ports: ["3000:80"]
+
+  echo-agent:
+    build: ./examples
+    command: ["echo-agent"]
+    environment:
+      ADDR: ":9001"
+      PUBLIC_URL: http://echo-agent:9001
+
+  calc-mcp:
+    build: ./examples
+    command: ["calc-mcp"]
+    environment:
+      ADDR: ":9002"
+
+  crm-api:
+    build: ./examples
+    command: ["crm-api"]
+    environment:
+      ADDR: ":9003"
+      CRM_KEY: segredo-crm
+
+volumes:
+  pgdata:

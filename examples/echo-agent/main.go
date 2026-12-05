@@ -1,0 +1,70 @@
+// echo-agent é um agente A2A v1.0 mínimo (a2a-go) que devolve o texto recebido
+// e diz quem chamou, a partir do header X-Gateway-Caller que o gateway envia.
+package main
+
+import (
+	"context"
+	"iter"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/a2aproject/a2a-go/v2/a2a"
+	"github.com/a2aproject/a2a-go/v2/a2asrv"
+)
+
+func main() {
+	addr := env("ADDR", ":9001")
+	publicURL := strings.TrimRight(env("PUBLIC_URL", "http://localhost:9001"), "/")
+
+	card := &a2a.AgentCard{
+		Name:        "Echo Agent",
+		Description: "Devolve a mensagem recebida e informa quem chamou",
+		Version:     "0.1.0",
+		SupportedInterfaces: []*a2a.AgentInterface{
+			a2a.NewAgentInterface(publicURL+"/invoke", a2a.TransportProtocolJSONRPC),
+		},
+		DefaultInputModes:  []string{"text/plain"},
+		DefaultOutputModes: []string{"text/plain"},
+		Capabilities:       a2a.AgentCapabilities{Streaming: true},
+		Skills: []a2a.AgentSkill{{
+			ID: "echo", Name: "Eco", Description: "Repete o texto recebido",
+			Tags: []string{"teste"}, Examples: []string{"olá"},
+		}},
+	}
+
+	executor := a2asrv.AgentExecutorFunc(func(ctx context.Context, ec *a2asrv.ExecutorContext) iter.Seq2[a2a.Event, error] {
+		return func(yield func(a2a.Event, error) bool) {
+			var text []string
+			if ec.Message != nil {
+				for _, p := range ec.Message.Parts {
+					if t := p.Text(); t != "" {
+						text = append(text, t)
+					}
+				}
+			}
+			caller := "desconhecido"
+			for _, k := range []string{"X-Gateway-Caller", "x-gateway-caller"} {
+				if v, ok := ec.ServiceParams.Get(k); ok && len(v) > 0 {
+					caller = v[0]
+				}
+			}
+			reply := "eco para " + caller + ": " + strings.Join(text, " ")
+			yield(a2a.NewMessage(a2a.MessageRoleAgent, a2a.NewTextPart(reply)), nil)
+		}
+	})
+
+	mux := http.NewServeMux()
+	mux.Handle("/invoke", a2asrv.NewJSONRPCHandler(a2asrv.NewHandler(executor)))
+	mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(card))
+	log.Printf("echo-agent em %s (card em %s%s)", addr, publicURL, a2asrv.WellKnownAgentCardPath)
+	log.Fatal(http.ListenAndServe(addr, mux))
+}
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}

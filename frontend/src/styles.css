@@ -1,0 +1,279 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #fff;
+  --ink: #1d2330;
+  --muted: #667085;
+  --line: #e3e6eb;
+  --accent: #3355ff;
+  --a2a: #3355ff;
+  --mcp: #0e9f6e;
+  --rest: #c27803;
+  --client: #7e3af2;
+  --danger: #d92d20;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--accent);
+}
+button.danger {
+  color: var(--danger);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+input,
+select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.topbar {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 12px 24px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.topbar nav {
+  display: flex;
+  gap: 16px;
+  flex: 1;
+}
+.topbar a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.topbar a.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 20px;
+}
+.card h2 {
+  font-size: 18px;
+  margin: 0;
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+td.row {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+.error {
+  color: var(--danger);
+}
+
+.status {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.status-active {
+  background: #def7ec;
+  color: #03543f;
+}
+.status-pending {
+  background: #fdf6b2;
+  color: #723b13;
+}
+.status-unhealthy,
+.status-disabled,
+.status-inactive {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+
+.login {
+  max-width: 360px;
+  margin: 12vh auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.login label,
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: end;
+}
+
+.secret {
+  background: #f0f5ff;
+  margin-bottom: 12px;
+}
+.secret code {
+  display: block;
+  word-break: break-all;
+  margin: 8px 0;
+}
+
+dl.props {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+dl.props dt {
+  color: var(--muted);
+}
+dl.props dd {
+  margin: 0;
+}
+
+pre {
+  max-height: 400px;
+  overflow: auto;
+  background: var(--bg);
+  padding: 12px;
+  font-size: 12px;
+}
+
+/* grafos */
+.flow {
+  height: 460px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.flow.tall {
+  height: 70vh;
+}
+.toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.side-panel {
+  margin-top: 12px;
+}
+.side-panel h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.gw-node {
+  width: 200px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  background: #fff;
+  font-size: 13px;
+}
+.gw-node.type-a2a {
+  border-left-color: var(--a2a);
+}
+.gw-node.type-mcp {
+  border-left-color: var(--mcp);
+}
+.gw-node.type-rest {
+  border-left-color: var(--rest);
+}
+.gw-node.type-app,
+.gw-node.type-user {
+  border-left-color: var(--client);
+}
+.gw-node.role-center {
+  border: 2px solid var(--accent);
+  border-left-width: 4px;
+  background: #f0f5ff;
+}
+.gw-node.role-available {
+  opacity: 0.6;
+  border-style: dashed;
+}
+.gw-node.status-unhealthy,
+.gw-node.status-disabled {
+  background: #fff5f5;
+}
+.gw-node-name {
+  color: var(--ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gw-node-meta {
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+}
+.edge-available path,
+.edge-inactive path {
+  stroke: #98a2b3;
+}

@@ -1,0 +1,184 @@
+package store
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+type ServiceType string
+
+const (
+	TypeA2A  ServiceType = "a2a"
+	TypeMCP  ServiceType = "mcp"
+	TypeREST ServiceType = "rest"
+)
+
+func (t ServiceType) Valid() bool { return t == TypeA2A || t == TypeMCP || t == TypeREST }
+
+// Status de serviço.
+const (
+	StatusPending   = "pending"
+	StatusActive    = "active"
+	StatusUnhealthy = "unhealthy"
+	StatusDisabled  = "disabled"
+)
+
+// Tipos de dono de nome, credencial e conexão.
+const (
+	KindService = "service"
+	KindClient  = "client"
+)
+
+// Tipos de credencial.
+const (
+	CredInboundAPIKey  = "inbound_api_key"
+	CredOutboundBearer = "outbound_bearer"
+	CredOutboundHeader = "outbound_header"
+)
+
+type User struct {
+	ID           string    `db:"id" json:"id"`
+	Email        string    `db:"email" json:"email"`
+	Handle       string    `db:"handle" json:"handle"`
+	PasswordHash string    `db:"password_hash" json:"-"`
+	Role         string    `db:"role" json:"role"`
+	CreatedAt    time.Time `db:"created_at" json:"created_at"`
+}
+
+func (u *User) IsAdmin() bool { return u.Role == "admin" }
+
+type RegistrationToken struct {
+	ID           string     `db:"id" json:"id"`
+	TokenHash    string     `db:"token_hash" json:"-"`
+	Description  string     `db:"description" json:"description"`
+	OwnerUserID  string     `db:"owner_user_id" json:"owner_user_id"`
+	AllowedTypes []string   `db:"allowed_types" json:"allowed_types"`
+	AutoApprove  bool       `db:"auto_approve" json:"auto_approve"`
+	SingleUse    bool       `db:"single_use" json:"single_use"`
+	ExpiresAt    *time.Time `db:"expires_at" json:"expires_at"`
+	UsedAt       *time.Time `db:"used_at" json:"used_at"`
+	RevokedAt    *time.Time `db:"revoked_at" json:"revoked_at"`
+	CreatedAt    time.Time  `db:"created_at" json:"created_at"`
+}
+
+func (t *RegistrationToken) Allows(st ServiceType) bool {
+	for _, a := range t.AllowedTypes {
+		if a == string(st) {
+			return true
+		}
+	}
+	return false
+}
+
+type Service struct {
+	ID                  string      `db:"id" json:"id"`
+	Namespace           string      `db:"namespace" json:"namespace"`
+	Alias               string      `db:"alias" json:"alias"`
+	Type                ServiceType `db:"type" json:"type"`
+	Name                string      `db:"name" json:"name"`
+	Description         string      `db:"description" json:"description"`
+	BaseURL             string      `db:"base_url" json:"base_url"`
+	DescriptorURL       string      `db:"descriptor_url" json:"descriptor_url"`
+	OwnerUserID         string      `db:"owner_user_id" json:"owner_user_id"`
+	Status              string      `db:"status" json:"status"`
+	CurrentDescriptorID *string     `db:"current_descriptor_id" json:"current_descriptor_id"`
+	LastSeenAt          *time.Time  `db:"last_seen_at" json:"last_seen_at"`
+	LastError           string      `db:"last_error" json:"last_error"`
+	CreatedAt           time.Time   `db:"created_at" json:"created_at"`
+	UpdatedAt           time.Time   `db:"updated_at" json:"updated_at"`
+}
+
+// Reachable diz se o serviço aceita tráfego pelo proxy.
+func (s *Service) Reachable() bool {
+	return s.Status == StatusActive || s.Status == StatusUnhealthy
+}
+
+type Descriptor struct {
+	ID              string          `db:"id" json:"id"`
+	ServiceID       string          `db:"service_id" json:"service_id"`
+	Kind            string          `db:"kind" json:"kind"`
+	Body            json.RawMessage `db:"body" json:"body"`
+	Summary         json.RawMessage `db:"summary" json:"summary"`
+	ProtocolVersion string          `db:"protocol_version" json:"protocol_version"`
+	Hash            string          `db:"hash" json:"hash"`
+	FetchedAt       time.Time       `db:"fetched_at" json:"fetched_at"`
+}
+
+type Client struct {
+	ID          string    `db:"id" json:"id"`
+	Namespace   string    `db:"namespace" json:"namespace"`
+	Alias       string    `db:"alias" json:"alias"`
+	Name        string    `db:"name" json:"name"`
+	Kind        string    `db:"kind" json:"kind"`
+	OwnerUserID string    `db:"owner_user_id" json:"owner_user_id"`
+	Status      string    `db:"status" json:"status"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+}
+
+type Credential struct {
+	ID         string     `db:"id"`
+	OwnerKind  string     `db:"owner_kind"`
+	OwnerID    string     `db:"owner_id"`
+	Kind       string     `db:"kind"`
+	KeyPrefix  *string    `db:"key_prefix"`
+	SecretHash *string    `db:"secret_hash"`
+	SecretEnc  []byte     `db:"secret_enc"`
+	HeaderName *string    `db:"header_name"`
+	CreatedAt  time.Time  `db:"created_at"`
+	RevokedAt  *time.Time `db:"revoked_at"`
+}
+
+type Connection struct {
+	ID              string    `db:"id" json:"id"`
+	ConsumerKind    string    `db:"consumer_kind" json:"consumer_kind"`
+	ConsumerID      string    `db:"consumer_id" json:"consumer_id"`
+	TargetServiceID string    `db:"target_service_id" json:"target_service_id"`
+	Status          string    `db:"status" json:"status"`
+	CreatedBy       *string   `db:"created_by" json:"created_by"`
+	CreatedAt       time.Time `db:"created_at" json:"created_at"`
+}
+
+type CallLog struct {
+	ID              int64     `db:"id" json:"id"`
+	ConnectionID    *string   `db:"connection_id" json:"connection_id"`
+	ConsumerKind    string    `db:"consumer_kind" json:"consumer_kind"`
+	ConsumerID      string    `db:"consumer_id" json:"consumer_id"`
+	TargetServiceID string    `db:"target_service_id" json:"target_service_id"`
+	Protocol        string    `db:"protocol" json:"protocol"`
+	Method          string    `db:"method" json:"method"`
+	TaskID          string    `db:"task_id" json:"task_id"`
+	StatusCode      int       `db:"status_code" json:"status_code"`
+	LatencyMS       int       `db:"latency_ms" json:"latency_ms"`
+	Error           string    `db:"error" json:"error"`
+	CreatedAt       time.Time `db:"created_at" json:"created_at"`
+}
+
+// Consumer identifica quem chama o gateway: um agente (serviço a2a) ou um cliente externo.
+type Consumer struct {
+	Kind      string `json:"kind"`
+	ID        string `json:"id"`
+	Namespace string `json:"namespace"`
+	Alias     string `json:"alias"`
+}
+
+func (c Consumer) Ref() string { return c.Namespace + "/" + c.Alias }
+
+// ReachableService é um item da descoberta.
+type ReachableService struct {
+	Service
+	ConnectionID string          `db:"connection_id" json:"connection_id"`
+	Summary      json.RawMessage `db:"summary" json:"summary"`
+}
+
+// NewID gera um UUID v4.
+func NewID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
