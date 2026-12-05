@@ -470,9 +470,10 @@ func (q *Queries) ListReachable(ctx context.Context, kind, consumerID, typ strin
 
 func (q *Queries) InsertCall(ctx context.Context, c CallLog) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO call_log (connection_id, consumer_kind, consumer_id, target_service_id,
-		protocol, method, task_id, status_code, latency_ms, error) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		protocol, method, task_id, status_code, latency_ms, ttfb_ms, bytes_in, bytes_out, request_id, trace_id, error)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
 		c.ConnectionID, c.ConsumerKind, c.ConsumerID, c.TargetServiceID, c.Protocol, c.Method, c.TaskID,
-		c.StatusCode, c.LatencyMS, c.Error)
+		c.StatusCode, c.LatencyMS, c.TTFBMS, c.BytesIn, c.BytesOut, c.RequestID, c.TraceID, c.Error)
 	return err
 }
 
@@ -480,6 +481,8 @@ type CallFilter struct {
 	ServiceID    string // as target or consumer
 	ConnectionID string
 	Protocol     string
+	TraceID      string // matches the trace id or the request id
+	FailedOnly   bool
 	Limit        int
 }
 
@@ -488,10 +491,13 @@ func (q *Queries) ListCalls(ctx context.Context, f CallFilter) ([]CallLog, error
 		f.Limit = 100
 	}
 	return many[CallLog](q.db.Query(ctx, `SELECT id, connection_id, consumer_kind, consumer_id, target_service_id,
-		protocol, method, task_id, status_code, latency_ms, error, created_at FROM call_log
+		protocol, method, task_id, status_code, latency_ms, ttfb_ms, bytes_in, bytes_out, request_id, trace_id,
+		error, created_at FROM call_log
 		WHERE ($1 = '' OR target_service_id::text = $1 OR consumer_id::text = $1)
 		  AND ($2 = '' OR connection_id::text = $2) AND ($3 = '' OR protocol = $3)
-		ORDER BY created_at DESC LIMIT $4`, f.ServiceID, f.ConnectionID, f.Protocol, f.Limit))
+		  AND ($5 = '' OR trace_id = $5 OR request_id = $5)
+		  AND ($6 = false OR status_code >= 400 OR error <> '')
+		ORDER BY created_at DESC LIMIT $4`, f.ServiceID, f.ConnectionID, f.Protocol, f.Limit, f.TraceID, f.FailedOnly))
 }
 
 // MustJSON is used when building descriptor summaries.

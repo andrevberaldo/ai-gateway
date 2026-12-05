@@ -151,6 +151,11 @@ type CallLog struct {
 	TaskID          string    `db:"task_id" json:"task_id"`
 	StatusCode      int       `db:"status_code" json:"status_code"`
 	LatencyMS       int       `db:"latency_ms" json:"latency_ms"`
+	TTFBMS          int       `db:"ttfb_ms" json:"ttfb_ms"`
+	BytesIn         int64     `db:"bytes_in" json:"bytes_in"`
+	BytesOut        int64     `db:"bytes_out" json:"bytes_out"`
+	RequestID       string    `db:"request_id" json:"request_id"`
+	TraceID         string    `db:"trace_id" json:"trace_id"`
 	Error           string    `db:"error" json:"error"`
 	CreatedAt       time.Time `db:"created_at" json:"created_at"`
 }

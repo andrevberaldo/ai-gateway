@@ -91,6 +91,47 @@ Tests: `go test ./...` in `backend/`, and `npm test` and `npm run build` in `fro
 | `SESSION_TTL` | `12h` | Panel session lifetime |
 | `COOKIE_SECURE` | `false` | Use `true` behind HTTPS |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | empty, empty, `admin` | Admin created on first start, when there are no users yet |
+| `CALL_LOG_RETENTION` | `720h` | How long call log rows are kept; pruned hourly. `0` keeps everything |
+| `METRICS_TOKEN` | empty | When set, `GET /metrics` requires `Authorization: Bearer <token>` |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+
+## Observability
+
+**Request and trace ids.** Every request gets an `X-Request-Id` (the client's, when it sends a valid one) and a
+W3C trace context. If the client sends `traceparent`, the gateway joins that trace; otherwise it starts one.
+Both are forwarded to the service (the gateway is the parent span) and returned to the client, the trace id
+in `X-Trace-Id`. A chain such as agent A → gateway → agent B → gateway → C shares one trace id when B
+forwards `traceparent`, and `GET /api/v1/calls?trace_id=...` lists every hop.
+
+**Structured logs.** One JSON line per request (`msg: "http"`) with request id, trace id, route pattern,
+status, bytes and duration, plus one line per proxied call (`msg: "call"`) with service, consumer, protocol,
+method, latency, time to first byte and payload sizes.
+
+**Call log.** Each call stores status, latency, time to first byte, bytes in and out, request id and trace id.
+
+**Statistics API** (panel session):
+
+| Route | What it returns |
+| --- | --- |
+| `GET /api/v1/stats?range=15m\|1h\|6h\|24h\|7d\|30d` | Totals (calls, errors, error rate, average and peak calls per second, p50/p95/p99/avg/max latency, p95 time to first byte, bytes), the previous window for trends, a time series and breakdowns by service, connection, method and status code. Filters: `service_id` (target), `consumer_id`, `connection_id` |
+| `GET /api/v1/stats/live` | The last 60 seconds from memory: calls per second (10 s and 60 s), peak second, errors and in-flight calls, overall (with a per-second series) and per service and connection |
+
+**Prometheus.** `GET /metrics` serves, besides the Go runtime and process metrics:
+
+| Metric | Labels |
+| --- | --- |
+| `gateway_proxy_calls_total` | `service`, `protocol`, `consumer`, `status` (2xx, 3xx, 4xx, 5xx, error) |
+| `gateway_proxy_call_duration_seconds`, `gateway_proxy_time_to_first_byte_seconds` | `service`, `protocol`, `consumer` |
+| `gateway_proxy_inflight_calls` | `service`, `protocol` |
+| `gateway_proxy_bytes_total` | `service`, `direction` |
+| `gateway_proxy_denied_total` | `reason` (unauthorized, not_found, consumer_inactive, ...) |
+| `gateway_upstream_errors_total` | `service` |
+| `gateway_http_requests_total`, `gateway_http_request_duration_seconds` | `route` (mux pattern), `method`, `code` |
+| `gateway_http_inflight_requests`, `gateway_call_log_write_errors_total` | |
+| `gateway_db_pool_*` | Postgres pool connections and wait time |
+
+On Railway the panel's nginx forwards only `/api` and `/s`, so `/metrics` is reachable only over the
+private network (`http://${{gateway.RAILWAY_PRIVATE_DOMAIN}}:8080/metrics`).
 
 ## Deploying on Railway
 
@@ -170,7 +211,8 @@ curl -H "X-API-Key: $KEY" http://localhost:8080/s/andre/crm/rest/customers
 | `GET /api/v1/graph` | everyone | Global graph |
 | `GET/POST /api/v1/clients`, `PATCH/DELETE /api/v1/clients/{id}`, `POST /api/v1/clients/{id}/credentials` | owner or admin | External clients |
 | `GET/POST /api/v1/connections`, `PATCH/DELETE /api/v1/connections/{id}` | consumer owner or admin | Connections |
-| `GET /api/v1/calls` | everyone | Call log (`service_id`, `connection_id`, `protocol`, `limit`) |
+| `GET /api/v1/calls` | everyone | Call log (`service_id`, `connection_id`, `protocol`, `trace_id`, `failed=true`, `limit`) |
+| `GET /api/v1/stats`, `GET /api/v1/stats/live` | everyone | Aggregated statistics and live rates (see Observability) |
 | `GET/POST /api/v1/registration-tokens`, `DELETE /api/v1/registration-tokens/{id}` | admin | Registration tokens |
 | `GET/POST /api/v1/users` | admin | Users; the `handle` is the namespace |
 
@@ -187,6 +229,7 @@ backend/
   internal/store/       Postgres (pgx) and migrations (goose)
   internal/auth/        API keys, passwords, sessions and credential encryption
   internal/netguard/    HTTP client that blocks private networks (SSRF)
+  internal/obs/         request and trace ids, request logs, Prometheus metrics, live rates
 frontend/               React panel + Vite + TanStack Query + React Flow
 examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST) and gateway-client
 scripts/smoke.sh        end-to-end test
@@ -194,6 +237,6 @@ scripts/smoke.sh        end-to-end test
 
 ## Beyond the MVP (next phases)
 
-- **Phase 2:** per-connection rules (allowed skills, tools and operations, rate limit, timeout), A2A push notifications through the gateway, the A2A HTTP+JSON binding, the gateway as a catalog MCP server, Prometheus metrics.
+- **Phase 2:** per-connection rules (allowed skills, tools and operations, rate limit, timeout), A2A push notifications through the gateway, the A2A HTTP+JSON binding, the gateway as a catalog MCP server.
 - **Phase 3:** OIDC for the panel, OAuth2 or mTLS for consumers, MCP OAuth on the service side, signed card verification, gRPC, A2A 0.3 if an agent needs it.
 - **Phase 4:** skill-based routing, REST APIs exposed as MCP tools, teams and multi-tenancy.

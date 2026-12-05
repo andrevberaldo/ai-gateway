@@ -19,6 +19,9 @@ type Config struct {
 	RefreshInterval      time.Duration // REFRESH_INTERVAL, e.g. "5m"
 	SessionTTL           time.Duration // SESSION_TTL, e.g. "12h"
 	CookieSecure         bool          // COOKIE_SECURE
+	CallLogRetention     time.Duration // CALL_LOG_RETENTION, e.g. "720h"; 0 keeps everything
+	MetricsToken         string        // METRICS_TOKEN: when set, /metrics requires "Authorization: Bearer <token>"
+	LogLevel             string        // LOG_LEVEL: debug, info, warn or error
 
 	// Admin user created on first start, if no user exists yet.
 	BootstrapAdminEmail    string
@@ -36,6 +39,8 @@ func Load() (Config, error) {
 		BootstrapAdminEmail:    os.Getenv("BOOTSTRAP_ADMIN_EMAIL"),
 		BootstrapAdminPassword: os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"),
 		BootstrapAdminHandle:   env("BOOTSTRAP_ADMIN_HANDLE", "admin"),
+		MetricsToken:           os.Getenv("METRICS_TOKEN"),
+		LogLevel:               env("LOG_LEVEL", "info"),
 	}
 	var err error
 	if c.RefreshInterval, err = time.ParseDuration(env("REFRESH_INTERVAL", "5m")); err != nil {
@@ -43,6 +48,9 @@ func Load() (Config, error) {
 	}
 	if c.SessionTTL, err = time.ParseDuration(env("SESSION_TTL", "12h")); err != nil {
 		return c, fmt.Errorf("SESSION_TTL: %w", err)
+	}
+	if c.CallLogRetention, err = time.ParseDuration(env("CALL_LOG_RETENTION", "720h")); err != nil {
+		return c, fmt.Errorf("CALL_LOG_RETENTION: %w", err)
 	}
 	secret := os.Getenv("GATEWAY_SECRET_KEY")
 	if len(secret) < 16 {
