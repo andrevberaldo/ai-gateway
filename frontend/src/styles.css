@@ -1,40 +1,20 @@
+/*
+ * Legacy layout styles, kept until each screen moves to MUI components in the
+ * next phases. Colors read the MUI theme's CSS variables so light and dark
+ * color schemes work here too.
+ */
 :root {
-  --bg: #f6f7f9;
-  --card: #fff;
-  --ink: #1d2330;
-  --muted: #667085;
-  --line: #e3e6eb;
-  --accent: #3355ff;
-  --a2a: #3355ff;
-  --mcp: #0e9f6e;
-  --rest: #c27803;
-  --client: #7e3af2;
-  --danger: #d92d20;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--ink);
-  background: var(--bg);
-}
-
-body {
-  margin: 0;
-}
-
-button {
-  border: 1px solid var(--line);
-  background: #fff;
-  border-radius: 6px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-button:hover {
-  border-color: var(--accent);
-}
-button.danger {
-  color: var(--danger);
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  --bg: var(--mui-palette-background-default);
+  --card: var(--mui-palette-background-paper);
+  --ink: var(--mui-palette-text-primary);
+  --muted: var(--mui-palette-text-secondary);
+  --line: var(--mui-palette-divider);
+  --accent: var(--mui-palette-primary-main);
+  --a2a: var(--mui-palette-a2a-main);
+  --mcp: var(--mui-palette-mcp-main);
+  --rest: var(--mui-palette-rest-main);
+  --client: var(--mui-palette-client-main);
+  --danger: var(--mui-palette-error-main);
 }
 
 input,
@@ -43,6 +23,8 @@ select {
   border-radius: 6px;
   padding: 6px 8px;
   font: inherit;
+  color: var(--ink);
+  background: var(--card);
 }
 
 .topbar {
@@ -76,18 +58,6 @@ select {
   gap: 16px;
 }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px 20px;
-}
-.card h2 {
-  font-size: 18px;
-  margin: 0;
-  flex: 1;
-}
-
 .row {
   display: flex;
   gap: 8px;
@@ -107,51 +77,19 @@ td {
   padding: 8px;
   border-bottom: 1px solid var(--line);
 }
+th {
+  color: var(--muted);
+  font-weight: 600;
+}
 td.row {
   margin: 0;
+}
+td a {
+  color: var(--accent);
 }
 
 .muted {
   color: var(--muted);
-  font-size: 14px;
-}
-.error {
-  color: var(--danger);
-}
-
-.status {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--line);
-}
-.status-active {
-  background: #def7ec;
-  color: #03543f;
-}
-.status-pending {
-  background: #fdf6b2;
-  color: #723b13;
-}
-.status-unhealthy,
-.status-disabled,
-.status-inactive {
-  background: #fde8e8;
-  color: #9b1c1c;
-}
-
-.login {
-  max-width: 360px;
-  margin: 12vh auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.login label,
-.form-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   font-size: 14px;
 }
 
@@ -162,20 +100,16 @@ td.row {
   margin-bottom: 16px;
   align-items: end;
 }
-
-.secret {
-  background: #f0f5ff;
-  margin-bottom: 12px;
-}
-.secret code {
-  display: block;
-  word-break: break-all;
-  margin: 8px 0;
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
 }
 
 dl.props {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: minmax(120px, 200px) 1fr;
   gap: 6px 16px;
   margin: 0;
 }
@@ -184,6 +118,16 @@ dl.props dt {
 }
 dl.props dd {
   margin: 0;
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  dl.props {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  dl.props dd {
+    margin-bottom: 8px;
+  }
 }
 
 pre {
@@ -226,7 +170,7 @@ pre {
   border-radius: 8px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--muted);
-  background: #fff;
+  background: var(--card);
   font-size: 13px;
 }
 .gw-node.type-a2a {
@@ -245,7 +189,7 @@ pre {
 .gw-node.role-center {
   border: 2px solid var(--accent);
   border-left-width: 4px;
-  background: #f0f5ff;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
 }
 .gw-node.role-available {
   opacity: 0.6;
@@ -253,7 +197,7 @@ pre {
 }
 .gw-node.status-unhealthy,
 .gw-node.status-disabled {
-  background: #fff5f5;
+  background: color-mix(in srgb, var(--danger) 6%, var(--card));
 }
 .gw-node-name {
   color: var(--ink);
@@ -275,5 +219,5 @@ pre {
 }
 .edge-available path,
 .edge-inactive path {
-  stroke: #98a2b3;
+  stroke: var(--mui-palette-grey-400);
 }

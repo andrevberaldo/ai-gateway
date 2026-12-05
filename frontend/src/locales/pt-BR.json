@@ -14,7 +14,9 @@
     "signOut": "Sair",
     "language": "Idioma",
     "copyNow": "Copie agora: este valor não aparece de novo.",
-    "confirmRemove": "Remover {{name}}?"
+    "confirmRemove": "Remover {{name}}?",
+    "confirm": "Confirmar",
+    "save": "Salvar"
   },
   "languages": {
     "en": "English",

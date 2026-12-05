@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { CopyField, useDialogs } from "../ui";
+import { Button } from "@mui/material";
 import { api, type ServiceDetail } from "../api";
 import { useUser } from "../App";
 import { AgentGraph } from "../components/AgentGraph";
@@ -10,6 +12,7 @@ import { formatDateTime } from "../i18n/format";
 
 export function ServiceDetailPage() {
   const { t } = useTranslation();
+  const { confirm, prompt } = useDialogs();
   const { id } = useParams();
   const user = useUser();
   const qc = useQueryClient();
@@ -52,35 +55,45 @@ export function ServiceDetailPage() {
           canManage && (
             <div className="row">
               {user.role === "admin" && s.status === "pending" && (
-                <button onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.approve")}</button>
+                <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.approve")}</Button>
               )}
               {s.status !== "disabled" ? (
-                <button onClick={() => patch.mutate({ status: "disabled" })}>{t("common.disable")}</button>
+                <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "disabled" })}>{t("common.disable")}</Button>
               ) : (
-                user.role === "admin" && <button onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.reactivate")}</button>
+                user.role === "admin" && <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.reactivate")}</Button>
               )}
-              <button
-                onClick={() => {
-                  const alias = prompt(t("serviceDetail.newAliasPrompt"), s.alias);
+              <Button size="small" variant="outlined"
+                onClick={async () => {
+                  const alias = await prompt({
+                    title: t("serviceDetail.renameAlias"),
+                    label: t("serviceDetail.newAliasPrompt"),
+                    initial: s.alias,
+                    confirmLabel: t("common.save"),
+                  });
                   if (alias && alias !== s.alias) patch.mutate({ alias });
                 }}
               >
                 {t("serviceDetail.renameAlias")}
-              </button>
-              <button onClick={() => refetch.mutate()}>{t("serviceDetail.refreshDescriptor")}</button>
-              {s.type === "a2a" && <button onClick={() => rotate.mutate()}>{t("serviceDetail.newApiKey")}</button>}
-              <button
-                className="danger"
-                onClick={() => confirm(t("common.confirmRemove", { name: `${s.namespace}/${s.alias}` })) && remove.mutate()}
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => refetch.mutate()}>{t("serviceDetail.refreshDescriptor")}</Button>
+              {s.type === "a2a" && <Button size="small" variant="outlined" onClick={() => rotate.mutate()}>{t("serviceDetail.newApiKey")}</Button>}
+              <Button size="small" variant="outlined"
+                color="error"
+                onClick={async () =>
+                  (await confirm({
+                    title: t("common.confirmRemove", { name: `${s.namespace}/${s.alias}` }),
+                    confirmLabel: t("common.remove"),
+                    danger: true,
+                  })) && remove.mutate()
+                }
               >
                 {t("common.remove")}
-              </button>
+              </Button>
             </div>
           )
         }
       >
         {secret && <SecretBox label={t("serviceDetail.newAgentApiKey")} value={secret} onClose={() => setSecret("")} />}
-        <ErrorText error={patch.error ?? refetch.error ?? rotate.error ?? remove.error} />
         <dl className="props">
           <dt>{t("serviceDetail.props.status")}</dt>
           <dd>
@@ -90,11 +103,11 @@ export function ServiceDetailPage() {
           <dd>{t(`types.${s.type}`)}</dd>
           <dt>{t("serviceDetail.props.gatewayAddress")}</dt>
           <dd>
-            <code>{gateway_url}</code>
+            <CopyField value={gateway_url} />
           </dd>
           <dt>{t("serviceDetail.props.realUrl")}</dt>
           <dd>
-            <code>{s.base_url}</code>
+            <CopyField value={s.base_url} />
           </dd>
           <dt>{t("serviceDetail.props.outboundCredential")}</dt>
           <dd>{has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}</dd>

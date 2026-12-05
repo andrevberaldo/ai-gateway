@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useDialogs } from "../ui";
+import { Button } from "@mui/material";
 import { api, ref, type Client } from "../api";
 import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
 
 /** External clients: apps or users that consume services with their own API key. */
 export function ClientsPage() {
   const { t } = useTranslation();
+  const { confirm } = useDialogs();
   const qc = useQueryClient();
   const clients = useQuery({ queryKey: ["clients"], queryFn: () => api.get<Client[]>("/api/v1/clients") });
   const [form, setForm] = useState({ alias: "", name: "", kind: "app" });
@@ -41,11 +44,11 @@ export function ClientsPage() {
           <option value="app">{t("clients.kindApp")}</option>
           <option value="user">{t("clients.kindUser")}</option>
         </select>
-        <button disabled={!form.alias} onClick={() => create.mutate()}>
+        <Button size="small" variant="outlined" disabled={!form.alias} onClick={() => create.mutate()}>
           {t("clients.create")}
-        </button>
+        </Button>
       </div>
-      <ErrorText error={create.error ?? rotate.error ?? toggle.error ?? remove.error ?? clients.error} />
+      <ErrorText error={clients.error} />
       <table>
         <thead>
           <tr>
@@ -66,11 +69,14 @@ export function ClientsPage() {
                 <StatusBadge status={c.status} />
               </td>
               <td className="row">
-                <button onClick={() => rotate.mutate(c.id)}>{t("clients.newApiKey")}</button>
-                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</button>
-                <button className="danger" onClick={() => confirm(t("common.confirmRemove", { name: ref(c) })) && remove.mutate(c.id)}>
+                <Button size="small" variant="outlined" onClick={() => rotate.mutate(c.id)}>{t("clients.newApiKey")}</Button>
+                <Button size="small" variant="outlined" onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</Button>
+                <Button size="small" color="error" onClick={async () =>
+                    (await confirm({ title: t("common.confirmRemove", { name: ref(c) }), confirmLabel: t("common.remove"), danger: true })) &&
+                    remove.mutate(c.id)
+                  }>
                   {t("common.remove")}
-                </button>
+                </Button>
               </td>
             </tr>
           ))}
