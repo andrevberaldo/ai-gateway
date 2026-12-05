@@ -1,40 +1,43 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api } from "../api";
+import { ErrorText } from "../components/common";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
+    setError(null);
     try {
       await api.post("/api/v1/auth/login", { email, password });
       await qc.invalidateQueries({ queryKey: ["me"] });
       navigate("/services");
     } catch (err) {
-      setError((err as Error).message);
+      setError(err);
     }
   };
 
   return (
     <form className="login card" onSubmit={submit}>
-      <h1>AI Gateway</h1>
+      <h1>{t("common.appName")}</h1>
       <label>
-        E-mail
+        {t("login.email")}
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
       </label>
       <label>
-        Senha
+        {t("login.password")}
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </label>
-      {error && <p className="error">{error}</p>}
-      <button type="submit">Entrar</button>
+      <ErrorText error={error} />
+      <button type="submit">{t("login.submit")}</button>
     </form>
   );
 }

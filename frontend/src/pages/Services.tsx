@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, type Service, type ServiceType } from "../api";
 import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
+import { formatDateTime } from "../i18n/format";
 
 export function ServicesPage() {
+  const { t } = useTranslation();
   const [type, setType] = useState("");
   const services = useQuery({
     queryKey: ["services", type],
@@ -15,16 +18,16 @@ export function ServicesPage() {
   return (
     <>
       <Section
-        title="Serviços"
+        title={t("services.title")}
         actions={
           <div className="row">
             <select value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Todos os tipos</option>
-              <option value="a2a">Agentes A2A</option>
-              <option value="mcp">MCP</option>
-              <option value="rest">REST</option>
+              <option value="">{t("types.allTypes")}</option>
+              <option value="a2a">{t("types.a2aAgents")}</option>
+              <option value="mcp">{t("types.mcp")}</option>
+              <option value="rest">{t("types.rest")}</option>
             </select>
-            <button onClick={() => setAdding(!adding)}>{adding ? "Cancelar" : "Cadastrar serviço"}</button>
+            <button onClick={() => setAdding(!adding)}>{adding ? t("common.cancel") : t("services.register")}</button>
           </div>
         }
       >
@@ -33,11 +36,11 @@ export function ServicesPage() {
         <table>
           <thead>
             <tr>
-              <th>Endereço</th>
-              <th>Nome</th>
-              <th>Tipo</th>
-              <th>Status</th>
-              <th>Visto em</th>
+              <th>{t("services.columns.address")}</th>
+              <th>{t("services.columns.name")}</th>
+              <th>{t("services.columns.type")}</th>
+              <th>{t("services.columns.status")}</th>
+              <th>{t("services.columns.lastSeen")}</th>
             </tr>
           </thead>
           <tbody>
@@ -49,11 +52,11 @@ export function ServicesPage() {
                   </Link>
                 </td>
                 <td>{s.name}</td>
-                <td>{s.type.toUpperCase()}</td>
+                <td>{t(`types.${s.type}`)}</td>
                 <td>
                   <StatusBadge status={s.status} />
                 </td>
-                <td>{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString("pt-BR") : "-"}</td>
+                <td>{s.last_seen_at ? formatDateTime(s.last_seen_at) : t("common.empty")}</td>
               </tr>
             ))}
           </tbody>
@@ -63,8 +66,9 @@ export function ServicesPage() {
   );
 }
 
-/** Cadastro manual, para MCPs e APIs de terceiros que não se registram sozinhos. */
+/** Manual registration, for third-party MCP servers and APIs that cannot register themselves. */
 function RegisterForm({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     type: "mcp" as ServiceType,
@@ -96,7 +100,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
     },
   });
 
-  if (apiKey) return <SecretBox label="API key do agente" value={apiKey} onClose={onDone} />;
+  if (apiKey) return <SecretBox label={t("services.agentApiKey")} value={apiKey} onClose={onDone} />;
 
   return (
     <form
@@ -107,50 +111,50 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
       }}
     >
       <label>
-        Tipo
+        {t("services.form.type")}
         <select value={form.type} onChange={set("type")}>
-          <option value="a2a">Agente A2A</option>
-          <option value="mcp">MCP</option>
-          <option value="rest">REST</option>
+          <option value="a2a">{t("types.a2aAgent")}</option>
+          <option value="mcp">{t("types.mcp")}</option>
+          <option value="rest">{t("types.rest")}</option>
         </select>
       </label>
       <label>
-        Alias
-        <input value={form.alias} onChange={set("alias")} placeholder="faturamento" required />
+        {t("services.form.alias")}
+        <input value={form.alias} onChange={set("alias")} placeholder={t("services.form.aliasPlaceholder")} required />
       </label>
       <label>
-        URL {form.type === "mcp" ? "(endpoint Streamable HTTP)" : "base"}
+        {form.type === "mcp" ? t("services.form.urlMcp") : t("services.form.urlBase")}
         <input value={form.url} onChange={set("url")} placeholder="https://..." required />
       </label>
       {form.type === "rest" && (
         <label>
-          URL do OpenAPI (obrigatória)
+          {t("services.form.openapiUrl")}
           <input value={form.descriptor_url} onChange={set("descriptor_url")} required />
         </label>
       )}
       <label>
-        Credencial que o gateway usa
+        {t("services.form.outboundCredential")}
         <select value={form.authKind} onChange={set("authKind")}>
-          <option value="">Nenhuma</option>
-          <option value="bearer">Bearer token</option>
-          <option value="header">Header personalizado</option>
+          <option value="">{t("services.form.authNone")}</option>
+          <option value="bearer">{t("services.form.authBearer")}</option>
+          <option value="header">{t("services.form.authHeader")}</option>
         </select>
       </label>
       {form.authKind === "header" && (
         <label>
-          Nome do header
+          {t("services.form.headerName")}
           <input value={form.header_name} onChange={set("header_name")} required />
         </label>
       )}
       {form.authKind && (
         <label>
-          Valor
+          {t("services.form.value")}
           <input type="password" value={form.value} onChange={set("value")} required />
         </label>
       )}
       <div>
         <button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Validando descritor..." : "Cadastrar"}
+          {create.isPending ? t("services.form.validating") : t("services.form.submit")}
         </button>
         <ErrorText error={create.error} />
       </div>

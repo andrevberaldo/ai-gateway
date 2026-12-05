@@ -1,4 +1,4 @@
-// Cliente da API de gestão do gateway. A sessão vai no cookie HttpOnly.
+// Client for the gateway management API. The session travels in an HttpOnly cookie.
 
 export type ServiceType = "a2a" | "mcp" | "rest";
 export type ServiceStatus = "pending" | "active" | "unhealthy" | "disabled";

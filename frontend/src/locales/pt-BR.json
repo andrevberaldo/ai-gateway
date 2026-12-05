@@ -1,0 +1,222 @@
+{
+  "common": {
+    "appName": "AI Gateway",
+    "loading": "Carregando...",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "remove": "Remover",
+    "enable": "Ativar",
+    "disable": "Desativar",
+    "none": "nenhuma",
+    "empty": "-",
+    "signOut": "Sair",
+    "language": "Idioma",
+    "copyNow": "Copie agora: este valor não aparece de novo.",
+    "confirmRemove": "Remover {{name}}?"
+  },
+  "languages": {
+    "en": "English",
+    "pt-BR": "Português (Brasil)"
+  },
+  "nav": {
+    "services": "Serviços",
+    "graph": "Grafo",
+    "connections": "Conexões",
+    "clients": "Clientes",
+    "calls": "Chamadas",
+    "tokens": "Tokens",
+    "users": "Usuários"
+  },
+  "status": {
+    "pending": "pendente",
+    "active": "ativo",
+    "unhealthy": "fora do ar",
+    "disabled": "desativado",
+    "inactive": "inativa"
+  },
+  "types": {
+    "a2a": "A2A",
+    "mcp": "MCP",
+    "rest": "REST",
+    "app": "app",
+    "user": "usuário",
+    "a2aAgent": "Agente A2A",
+    "a2aAgents": "Agentes A2A",
+    "allTypes": "Todos os tipos"
+  },
+  "login": {
+    "email": "E-mail",
+    "password": "Senha",
+    "submit": "Entrar"
+  },
+  "services": {
+    "title": "Serviços",
+    "register": "Cadastrar serviço",
+    "columns": {
+      "address": "Endereço",
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Status",
+      "lastSeen": "Visto em"
+    },
+    "form": {
+      "type": "Tipo",
+      "alias": "Alias",
+      "aliasPlaceholder": "faturamento",
+      "urlMcp": "URL (endpoint Streamable HTTP)",
+      "urlBase": "URL base",
+      "openapiUrl": "URL do OpenAPI (obrigatória)",
+      "outboundCredential": "Credencial que o gateway usa",
+      "authNone": "Nenhuma",
+      "authBearer": "Bearer token",
+      "authHeader": "Header personalizado",
+      "headerName": "Nome do header",
+      "value": "Valor",
+      "validating": "Validando descritor...",
+      "submit": "Cadastrar"
+    },
+    "agentApiKey": "API key do agente"
+  },
+  "serviceDetail": {
+    "approve": "Aprovar",
+    "reactivate": "Reativar",
+    "renameAlias": "Renomear alias",
+    "newAliasPrompt": "Novo alias",
+    "refreshDescriptor": "Atualizar descritor",
+    "newApiKey": "Nova API key",
+    "newAgentApiKey": "Nova API key do agente",
+    "props": {
+      "status": "Status",
+      "type": "Tipo",
+      "gatewayAddress": "Endereço no gateway",
+      "realUrl": "URL real",
+      "outboundCredential": "Credencial de saída",
+      "description": "Descrição"
+    },
+    "configured": "configurada",
+    "agentView": "Visão por agente",
+    "consumers": "Quem consome este serviço",
+    "descriptorTitle": "Descritor ({{kind}}, versão {{version}})",
+    "fullDescriptor_one": "Descritor completo e histórico ({{count}} versão)",
+    "fullDescriptor_other": "Descritor completo e histórico ({{count}} versões)"
+  },
+  "agentGraph": {
+    "loading": "Carregando grafo...",
+    "searchPlaceholder": "buscar por alias",
+    "counts": "{{enabled}} habilitada(s) · {{available}} disponível(is) · {{inbound}} de entrada",
+    "confirmEnable": "Habilitar esta conexão?",
+    "edgeEnable": "habilitar",
+    "edgeInactive": "inativa",
+    "lastCalls": "Últimas chamadas da conexão",
+    "disableConnection": "Desativar conexão"
+  },
+  "calls": {
+    "title": "Chamadas",
+    "allProtocols": "Todos os protocolos",
+    "empty": "Nenhuma chamada ainda.",
+    "latency": "{{value}} ms",
+    "columns": {
+      "when": "Quando",
+      "protocol": "Protocolo",
+      "method": "Método",
+      "status": "Status",
+      "latency": "Latência",
+      "error": "Erro"
+    }
+  },
+  "graph": {
+    "title": "Grafo geral",
+    "hint": "Clique num agente para abrir a visão dele. Setas tracejadas são conexões inativas."
+  },
+  "connections": {
+    "title": "Conexões",
+    "consumerPlaceholder": "Consumidor (agente ou cliente)",
+    "targetPlaceholder": "Serviço de destino",
+    "agentLabel": "{{ref}} (agente)",
+    "clientLabel": "{{ref}} (cliente)",
+    "serviceLabel": "{{ref}} ({{type}})",
+    "create": "Criar conexão",
+    "columns": {
+      "consumer": "Consumidor",
+      "target": "Destino",
+      "status": "Status"
+    }
+  },
+  "clients": {
+    "title": "Clientes externos",
+    "apiKey": "API key do cliente",
+    "aliasPlaceholder": "alias",
+    "namePlaceholder": "nome",
+    "kindApp": "App",
+    "kindUser": "Usuário",
+    "create": "Cadastrar cliente",
+    "newApiKey": "Nova API key",
+    "columns": {
+      "address": "Endereço",
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Status"
+    }
+  },
+  "tokens": {
+    "title": "Tokens de registro",
+    "token": "Token de registro",
+    "descriptionPlaceholder": "descrição",
+    "autoApprove": "aprovação automática",
+    "singleUse": "uso único",
+    "validityHours": "validade (h)",
+    "create": "Gerar token",
+    "revoke": "Revogar",
+    "automatic": "automática",
+    "manual": "manual",
+    "single": "único",
+    "multiple": "múltiplo",
+    "never": "nunca",
+    "revoked": "revogado",
+    "used": "usado",
+    "valid": "válido",
+    "columns": {
+      "description": "Descrição",
+      "types": "Tipos",
+      "approval": "Aprovação",
+      "usage": "Uso",
+      "expires": "Expira",
+      "state": "Situação"
+    }
+  },
+  "users": {
+    "title": "Usuários",
+    "hint": "O handle é o namespace do usuário: os serviços dele ficam em /s/handle/alias.",
+    "emailPlaceholder": "e-mail",
+    "handlePlaceholder": "handle",
+    "passwordPlaceholder": "senha (8+)",
+    "roleUser": "Usuário",
+    "roleAdmin": "Admin",
+    "create": "Criar usuário",
+    "columns": {
+      "email": "E-mail",
+      "namespace": "Namespace",
+      "role": "Papel"
+    }
+  },
+  "errors": {
+    "generic": "Algo deu errado",
+    "bad_request": "Requisição inválida",
+    "conflict": "Conflito",
+    "unauthorized": "Autenticação necessária",
+    "forbidden": "Você não tem permissão para fazer isso",
+    "not_found": "Não encontrado",
+    "internal": "Erro interno do servidor",
+    "invalid_credentials": "E-mail ou senha inválidos",
+    "invalid_token": "O token de registro é inválido, expirou ou já foi usado",
+    "refresh_failed": "Não foi possível atualizar o descritor",
+    "invalid_descriptor": "Descritor inválido",
+    "consumer_inactive": "O consumidor está pendente ou desativado",
+    "wrong_protocol": "Protocolo errado para este serviço",
+    "service_unavailable": "O serviço está pendente ou desativado",
+    "bad_card": "Agent Card inválido",
+    "upstream_error": "Falha ao chamar o serviço"
+  }
+}

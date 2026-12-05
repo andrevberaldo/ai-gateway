@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { errorMessage } from "../i18n/format";
 
-/** Mostra um segredo uma única vez, com botão de copiar. */
+/** Shows a secret only once, with a copy button. */
 export function SecretBox({ label, value, onClose }: { label: string; value: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
     <div className="secret card">
       <strong>{label}</strong>
-      <p className="muted">Copie agora: este valor não aparece de novo.</p>
+      <p className="muted">{t("common.copyNow")}</p>
       <code>{value}</code>
       <div className="row">
         <button
@@ -15,23 +18,21 @@ export function SecretBox({ label, value, onClose }: { label: string; value: str
             setCopied(true);
           }}
         >
-          {copied ? "Copiado" : "Copiar"}
+          {copied ? t("common.copied") : t("common.copy")}
         </button>
-        <button onClick={onClose}>Fechar</button>
+        <button onClick={onClose}>{t("common.close")}</button>
       </div>
     </div>
   );
 }
 
+const STATUSES = ["pending", "active", "unhealthy", "disabled", "inactive"] as const;
+type KnownStatus = (typeof STATUSES)[number];
+const isKnownStatus = (s: string): s is KnownStatus => (STATUSES as readonly string[]).includes(s);
+
 export function StatusBadge({ status }: { status: string }) {
-  const label: Record<string, string> = {
-    pending: "pendente",
-    active: "ativo",
-    unhealthy: "fora do ar",
-    disabled: "desativado",
-    inactive: "inativa",
-  };
-  return <span className={`status status-${status}`}>{label[status] ?? status}</span>;
+  const { t } = useTranslation();
+  return <span className={`status status-${status}`}>{isKnownStatus(status) ? t(`status.${status}`) : status}</span>;
 }
 
 export function Section({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
@@ -47,6 +48,8 @@ export function Section({ title, children, actions }: { title: string; children:
 }
 
 export function ErrorText({ error }: { error: unknown }) {
+  // Subscribe to language changes so the message re-renders translated.
+  useTranslation();
   if (!error) return null;
-  return <p className="error">{(error as Error).message}</p>;
+  return <p className="error">{errorMessage(error)}</p>;
 }

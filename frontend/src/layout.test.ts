@@ -15,24 +15,24 @@ describe("agentLayout", () => {
   };
   const pos = Object.fromEntries(agentLayout(g).map((n) => [n.id, n.position]));
 
-  it("põe entrada à esquerda, o agente no centro e as saídas à direita", () => {
+  it("puts inbound on the left, the agent in the center and outbound on the right", () => {
     expect(pos.app.x).toBeLessThan(pos.echo.x);
     expect(pos.calc.x).toBeGreaterThan(pos.echo.x);
     expect(pos.crm.x).toBe(pos.calc.x);
   });
 
-  it("lista as habilitadas antes das disponíveis", () => {
+  it("lists enabled connections before available ones", () => {
     expect(pos.calc.y).toBeLessThan(pos.crm.y);
     expect(pos.api.y).toBeLessThan(pos.crm.y);
   });
 
-  it("centraliza o agente na coluna mais alta", () => {
+  it("centers the agent on the tallest column", () => {
     expect(pos.echo.y).toBe(pos.api.y);
   });
 });
 
 describe("globalLayout", () => {
-  it("posiciona o destino à direita do consumidor", () => {
+  it("places the target to the right of the consumer", () => {
     const g: GraphDTO = {
       nodes: [node("a", "node"), node("b", "node")],
       edges: [{ id: "e", source: "a", target: "b", data: { status: "active" } }],

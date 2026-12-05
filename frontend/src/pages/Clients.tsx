@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, ref, type Client } from "../api";
 import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
 
-/** Clientes externos: apps ou usuários que consomem serviços com API key própria. */
+/** External clients: apps or users that consume services with their own API key. */
 export function ClientsPage() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const clients = useQuery({ queryKey: ["clients"], queryFn: () => api.get<Client[]>("/api/v1/clients") });
   const [form, setForm] = useState({ alias: "", name: "", kind: "app" });
@@ -30,27 +32,27 @@ export function ClientsPage() {
   const remove = useMutation({ mutationFn: (id: string) => api.del(`/api/v1/clients/${id}`), onSuccess: invalidate });
 
   return (
-    <Section title="Clientes externos">
-      {secret && <SecretBox label="API key do cliente" value={secret} onClose={() => setSecret("")} />}
+    <Section title={t("clients.title")}>
+      {secret && <SecretBox label={t("clients.apiKey")} value={secret} onClose={() => setSecret("")} />}
       <div className="row">
-        <input placeholder="alias" value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} />
-        <input placeholder="nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input placeholder={t("clients.aliasPlaceholder")} value={form.alias} onChange={(e) => setForm({ ...form, alias: e.target.value })} />
+        <input placeholder={t("clients.namePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-          <option value="app">App</option>
-          <option value="user">Usuário</option>
+          <option value="app">{t("clients.kindApp")}</option>
+          <option value="user">{t("clients.kindUser")}</option>
         </select>
         <button disabled={!form.alias} onClick={() => create.mutate()}>
-          Cadastrar cliente
+          {t("clients.create")}
         </button>
       </div>
       <ErrorText error={create.error ?? rotate.error ?? toggle.error ?? remove.error ?? clients.error} />
       <table>
         <thead>
           <tr>
-            <th>Endereço</th>
-            <th>Nome</th>
-            <th>Tipo</th>
-            <th>Status</th>
+            <th>{t("clients.columns.address")}</th>
+            <th>{t("clients.columns.name")}</th>
+            <th>{t("clients.columns.type")}</th>
+            <th>{t("clients.columns.status")}</th>
             <th></th>
           </tr>
         </thead>
@@ -59,15 +61,15 @@ export function ClientsPage() {
             <tr key={c.id}>
               <td>{ref(c)}</td>
               <td>{c.name}</td>
-              <td>{c.kind}</td>
+              <td>{t(`types.${c.kind}`)}</td>
               <td>
                 <StatusBadge status={c.status} />
               </td>
               <td className="row">
-                <button onClick={() => rotate.mutate(c.id)}>Nova API key</button>
-                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? "Desativar" : "Ativar"}</button>
-                <button className="danger" onClick={() => confirm(`Remover ${ref(c)}?`) && remove.mutate(c.id)}>
-                  Remover
+                <button onClick={() => rotate.mutate(c.id)}>{t("clients.newApiKey")}</button>
+                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</button>
+                <button className="danger" onClick={() => confirm(t("common.confirmRemove", { name: ref(c) })) && remove.mutate(c.id)}>
+                  {t("common.remove")}
                 </button>
               </td>
             </tr>

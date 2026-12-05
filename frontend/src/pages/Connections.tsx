@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, ref, type Client, type Connection, type Service } from "../api";
 import { ErrorText, Section, StatusBadge } from "../components/common";
 
 export function ConnectionsPage() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const conns = useQuery({ queryKey: ["connections"], queryFn: () => api.get<Connection[]>("/api/v1/connections") });
   const services = useQuery({ queryKey: ["services", ""], queryFn: () => api.get<Service[]>("/api/v1/services") });
@@ -12,8 +14,8 @@ export function ConnectionsPage() {
   const [target, setTarget] = useState("");
 
   const byId = new Map<string, string>();
-  services.data?.forEach((s) => byId.set(`service:${s.id}`, `${ref(s)} (${s.type.toUpperCase()})`));
-  clients.data?.forEach((c) => byId.set(`client:${c.id}`, `${ref(c)} (cliente)`));
+  services.data?.forEach((s) => byId.set(`service:${s.id}`, t("connections.serviceLabel", { ref: ref(s), type: t(`types.${s.type}`) })));
+  clients.data?.forEach((c) => byId.set(`client:${c.id}`, t("connections.clientLabel", { ref: ref(c) })));
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["connections"] });
     qc.invalidateQueries({ queryKey: ["graph"] });
@@ -34,43 +36,43 @@ export function ConnectionsPage() {
   const remove = useMutation({ mutationFn: (id: string) => api.del(`/api/v1/connections/${id}`), onSuccess: invalidate });
 
   return (
-    <Section title="Conexões">
+    <Section title={t("connections.title")}>
       <div className="row">
         <select value={consumer} onChange={(e) => setConsumer(e.target.value)}>
-          <option value="">Consumidor (agente ou cliente)</option>
+          <option value="">{t("connections.consumerPlaceholder")}</option>
           {services.data
             ?.filter((s) => s.type === "a2a")
             .map((s) => (
               <option key={s.id} value={`service:${s.id}`}>
-                {ref(s)} (agente)
+                {t("connections.agentLabel", { ref: ref(s) })}
               </option>
             ))}
           {clients.data?.map((c) => (
             <option key={c.id} value={`client:${c.id}`}>
-              {ref(c)} (cliente)
+              {t("connections.clientLabel", { ref: ref(c) })}
             </option>
           ))}
         </select>
         <span>→</span>
         <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Serviço de destino</option>
+          <option value="">{t("connections.targetPlaceholder")}</option>
           {services.data?.map((s) => (
             <option key={s.id} value={s.id}>
-              {ref(s)} ({s.type.toUpperCase()})
+              {t("connections.serviceLabel", { ref: ref(s), type: t(`types.${s.type}`) })}
             </option>
           ))}
         </select>
         <button disabled={!consumer || !target} onClick={() => create.mutate()}>
-          Criar conexão
+          {t("connections.create")}
         </button>
       </div>
       <ErrorText error={create.error ?? toggle.error ?? remove.error ?? conns.error} />
       <table>
         <thead>
           <tr>
-            <th>Consumidor</th>
-            <th>Destino</th>
-            <th>Status</th>
+            <th>{t("connections.columns.consumer")}</th>
+            <th>{t("connections.columns.target")}</th>
+            <th>{t("connections.columns.status")}</th>
             <th></th>
           </tr>
         </thead>
@@ -83,9 +85,9 @@ export function ConnectionsPage() {
                 <StatusBadge status={c.status} />
               </td>
               <td className="row">
-                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? "Desativar" : "Ativar"}</button>
+                <button onClick={() => toggle.mutate(c)}>{c.status === "active" ? t("common.disable") : t("common.enable")}</button>
                 <button className="danger" onClick={() => remove.mutate(c.id)}>
-                  Remover
+                  {t("common.remove")}
                 </button>
               </td>
             </tr>

@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { api, type RegistrationToken, type ServiceType } from "../api";
 import { ErrorText, SecretBox, Section } from "../components/common";
+import { formatDateTime } from "../i18n/format";
 
 const TYPES: ServiceType[] = ["a2a", "mcp", "rest"];
 
 export function TokensPage() {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const tokens = useQuery({
     queryKey: ["tokens"],
@@ -33,41 +36,41 @@ export function TokensPage() {
   });
 
   return (
-    <Section title="Tokens de registro">
-      {secret && <SecretBox label="Token de registro" value={secret} onClose={() => setSecret("")} />}
+    <Section title={t("tokens.title")}>
+      {secret && <SecretBox label={t("tokens.token")} value={secret} onClose={() => setSecret("")} />}
       <div className="row">
         <input
-          placeholder="descrição"
+          placeholder={t("tokens.descriptionPlaceholder")}
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
         />
-        {TYPES.map((t) => (
-          <label key={t}>
+        {TYPES.map((type) => (
+          <label key={type}>
             <input
               type="checkbox"
-              checked={form.allowed_types.includes(t)}
+              checked={form.allowed_types.includes(type)}
               onChange={() =>
                 setForm({
                   ...form,
-                  allowed_types: form.allowed_types.includes(t)
-                    ? form.allowed_types.filter((x) => x !== t)
-                    : [...form.allowed_types, t],
+                  allowed_types: form.allowed_types.includes(type)
+                    ? form.allowed_types.filter((x) => x !== type)
+                    : [...form.allowed_types, type],
                 })
               }
             />{" "}
-            {t.toUpperCase()}
+            {t(`types.${type}`)}
           </label>
         ))}
         <label>
           <input type="checkbox" checked={form.auto_approve} onChange={(e) => setForm({ ...form, auto_approve: e.target.checked })} />{" "}
-          aprovação automática
+          {t("tokens.autoApprove")}
         </label>
         <label>
           <input type="checkbox" checked={form.single_use} onChange={(e) => setForm({ ...form, single_use: e.target.checked })} />{" "}
-          uso único
+          {t("tokens.singleUse")}
         </label>
         <label>
-          validade (h){" "}
+          {t("tokens.validityHours")}{" "}
           <input
             type="number"
             min={0}
@@ -76,32 +79,34 @@ export function TokensPage() {
           />
         </label>
         <button disabled={!form.allowed_types.length} onClick={() => create.mutate()}>
-          Gerar token
+          {t("tokens.create")}
         </button>
       </div>
       <ErrorText error={create.error ?? revoke.error ?? tokens.error} />
       <table>
         <thead>
           <tr>
-            <th>Descrição</th>
-            <th>Tipos</th>
-            <th>Aprovação</th>
-            <th>Uso</th>
-            <th>Expira</th>
-            <th>Situação</th>
+            <th>{t("tokens.columns.description")}</th>
+            <th>{t("tokens.columns.types")}</th>
+            <th>{t("tokens.columns.approval")}</th>
+            <th>{t("tokens.columns.usage")}</th>
+            <th>{t("tokens.columns.expires")}</th>
+            <th>{t("tokens.columns.state")}</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          {tokens.data?.map((t) => (
-            <tr key={t.id}>
-              <td>{t.description}</td>
-              <td>{t.allowed_types.join(", ")}</td>
-              <td>{t.auto_approve ? "automática" : "manual"}</td>
-              <td>{t.single_use ? "único" : "múltiplo"}</td>
-              <td>{t.expires_at ? new Date(t.expires_at).toLocaleString("pt-BR") : "nunca"}</td>
-              <td>{t.revoked_at ? "revogado" : t.used_at && t.single_use ? "usado" : "válido"}</td>
-              <td>{!t.revoked_at && <button onClick={() => revoke.mutate(t.id)}>Revogar</button>}</td>
+          {tokens.data?.map((tok) => (
+            <tr key={tok.id}>
+              <td>{tok.description}</td>
+              <td>{tok.allowed_types.map((type) => t(`types.${type}`)).join(", ")}</td>
+              <td>{tok.auto_approve ? t("tokens.automatic") : t("tokens.manual")}</td>
+              <td>{tok.single_use ? t("tokens.single") : t("tokens.multiple")}</td>
+              <td>{tok.expires_at ? formatDateTime(tok.expires_at) : t("tokens.never")}</td>
+              <td>
+                {tok.revoked_at ? t("tokens.revoked") : tok.used_at && tok.single_use ? t("tokens.used") : t("tokens.valid")}
+              </td>
+              <td>{!tok.revoked_at && <button onClick={() => revoke.mutate(tok.id)}>{t("tokens.revoke")}</button>}</td>
             </tr>
           ))}
         </tbody>

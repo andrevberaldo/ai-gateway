@@ -1,0 +1,222 @@
+{
+  "common": {
+    "appName": "AI Gateway",
+    "loading": "Loading...",
+    "cancel": "Cancel",
+    "close": "Close",
+    "copy": "Copy",
+    "copied": "Copied",
+    "remove": "Remove",
+    "enable": "Enable",
+    "disable": "Disable",
+    "none": "none",
+    "empty": "-",
+    "signOut": "Sign out",
+    "language": "Language",
+    "copyNow": "Copy it now: this value will not be shown again.",
+    "confirmRemove": "Remove {{name}}?"
+  },
+  "languages": {
+    "en": "English",
+    "pt-BR": "Português (Brasil)"
+  },
+  "nav": {
+    "services": "Services",
+    "graph": "Graph",
+    "connections": "Connections",
+    "clients": "Clients",
+    "calls": "Calls",
+    "tokens": "Tokens",
+    "users": "Users"
+  },
+  "status": {
+    "pending": "pending",
+    "active": "active",
+    "unhealthy": "down",
+    "disabled": "disabled",
+    "inactive": "inactive"
+  },
+  "types": {
+    "a2a": "A2A",
+    "mcp": "MCP",
+    "rest": "REST",
+    "app": "app",
+    "user": "user",
+    "a2aAgent": "A2A agent",
+    "a2aAgents": "A2A agents",
+    "allTypes": "All types"
+  },
+  "login": {
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in"
+  },
+  "services": {
+    "title": "Services",
+    "register": "Register service",
+    "columns": {
+      "address": "Address",
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "lastSeen": "Last seen"
+    },
+    "form": {
+      "type": "Type",
+      "alias": "Alias",
+      "aliasPlaceholder": "billing",
+      "urlMcp": "URL (Streamable HTTP endpoint)",
+      "urlBase": "Base URL",
+      "openapiUrl": "OpenAPI URL (required)",
+      "outboundCredential": "Credential the gateway uses",
+      "authNone": "None",
+      "authBearer": "Bearer token",
+      "authHeader": "Custom header",
+      "headerName": "Header name",
+      "value": "Value",
+      "validating": "Validating descriptor...",
+      "submit": "Register"
+    },
+    "agentApiKey": "Agent API key"
+  },
+  "serviceDetail": {
+    "approve": "Approve",
+    "reactivate": "Reactivate",
+    "renameAlias": "Rename alias",
+    "newAliasPrompt": "New alias",
+    "refreshDescriptor": "Refresh descriptor",
+    "newApiKey": "New API key",
+    "newAgentApiKey": "New agent API key",
+    "props": {
+      "status": "Status",
+      "type": "Type",
+      "gatewayAddress": "Gateway address",
+      "realUrl": "Real URL",
+      "outboundCredential": "Outbound credential",
+      "description": "Description"
+    },
+    "configured": "configured",
+    "agentView": "Agent view",
+    "consumers": "Who consumes this service",
+    "descriptorTitle": "Descriptor ({{kind}}, version {{version}})",
+    "fullDescriptor_one": "Full descriptor and history ({{count}} version)",
+    "fullDescriptor_other": "Full descriptor and history ({{count}} versions)"
+  },
+  "agentGraph": {
+    "loading": "Loading graph...",
+    "searchPlaceholder": "search by alias",
+    "counts": "{{enabled}} enabled · {{available}} available · {{inbound}} inbound",
+    "confirmEnable": "Enable this connection?",
+    "edgeEnable": "enable",
+    "edgeInactive": "inactive",
+    "lastCalls": "Latest calls on this connection",
+    "disableConnection": "Disable connection"
+  },
+  "calls": {
+    "title": "Calls",
+    "allProtocols": "All protocols",
+    "empty": "No calls yet.",
+    "latency": "{{value}} ms",
+    "columns": {
+      "when": "When",
+      "protocol": "Protocol",
+      "method": "Method",
+      "status": "Status",
+      "latency": "Latency",
+      "error": "Error"
+    }
+  },
+  "graph": {
+    "title": "Global graph",
+    "hint": "Click an agent to open its view. Dashed arrows are inactive connections."
+  },
+  "connections": {
+    "title": "Connections",
+    "consumerPlaceholder": "Consumer (agent or client)",
+    "targetPlaceholder": "Target service",
+    "agentLabel": "{{ref}} (agent)",
+    "clientLabel": "{{ref}} (client)",
+    "serviceLabel": "{{ref}} ({{type}})",
+    "create": "Create connection",
+    "columns": {
+      "consumer": "Consumer",
+      "target": "Target",
+      "status": "Status"
+    }
+  },
+  "clients": {
+    "title": "External clients",
+    "apiKey": "Client API key",
+    "aliasPlaceholder": "alias",
+    "namePlaceholder": "name",
+    "kindApp": "App",
+    "kindUser": "User",
+    "create": "Register client",
+    "newApiKey": "New API key",
+    "columns": {
+      "address": "Address",
+      "name": "Name",
+      "type": "Type",
+      "status": "Status"
+    }
+  },
+  "tokens": {
+    "title": "Registration tokens",
+    "token": "Registration token",
+    "descriptionPlaceholder": "description",
+    "autoApprove": "auto-approve",
+    "singleUse": "single use",
+    "validityHours": "validity (h)",
+    "create": "Generate token",
+    "revoke": "Revoke",
+    "automatic": "automatic",
+    "manual": "manual",
+    "single": "single",
+    "multiple": "multiple",
+    "never": "never",
+    "revoked": "revoked",
+    "used": "used",
+    "valid": "valid",
+    "columns": {
+      "description": "Description",
+      "types": "Types",
+      "approval": "Approval",
+      "usage": "Usage",
+      "expires": "Expires",
+      "state": "State"
+    }
+  },
+  "users": {
+    "title": "Users",
+    "hint": "The handle is the user's namespace: their services live at /s/handle/alias.",
+    "emailPlaceholder": "email",
+    "handlePlaceholder": "handle",
+    "passwordPlaceholder": "password (8+)",
+    "roleUser": "User",
+    "roleAdmin": "Admin",
+    "create": "Create user",
+    "columns": {
+      "email": "Email",
+      "namespace": "Namespace",
+      "role": "Role"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong",
+    "bad_request": "Invalid request",
+    "conflict": "Conflict",
+    "unauthorized": "Authentication required",
+    "forbidden": "You do not have permission to do this",
+    "not_found": "Not found",
+    "internal": "Internal server error",
+    "invalid_credentials": "Invalid email or password",
+    "invalid_token": "The registration token is invalid, expired or already used",
+    "refresh_failed": "Could not refresh the descriptor",
+    "invalid_descriptor": "Invalid descriptor",
+    "consumer_inactive": "The consumer is pending or disabled",
+    "wrong_protocol": "Wrong protocol for this service",
+    "service_unavailable": "The service is pending or disabled",
+    "bad_card": "Invalid Agent Card",
+    "upstream_error": "Failed to call the service"
+  }
+}
