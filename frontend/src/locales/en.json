@@ -106,19 +106,36 @@
     "newApiKey": "New API key",
     "newAgentApiKey": "New agent API key",
     "props": {
-      "status": "Status",
-      "type": "Type",
       "gatewayAddress": "Gateway address",
       "realUrl": "Real URL",
       "outboundCredential": "Outbound credential",
-      "description": "Description"
+      "description": "Description",
+      "lastSeen": "Last seen"
     },
     "configured": "configured",
-    "agentView": "Agent view",
-    "consumers": "Who consumes this service",
     "descriptorTitle": "Descriptor ({{kind}}, version {{version}})",
     "fullDescriptor_one": "Full descriptor and history ({{count}} version)",
-    "fullDescriptor_other": "Full descriptor and history ({{count}} versions)"
+    "fullDescriptor_other": "Full descriptor and history ({{count}} versions)",
+    "back": "Back to services",
+    "actions": "Service actions",
+    "agentViewHint": "Services this agent can call, and who calls it.",
+    "consumersHint": "Agents and clients that call this service.",
+    "view": "View",
+    "viewList": "List",
+    "viewGraph": "Graph",
+    "noConnections": "No connections yet",
+    "callsTo": "Calls to {{name}}",
+    "noCapabilities": "The descriptor lists no skills, tools or operations.",
+    "groups": {
+      "outbound": "Uses",
+      "available": "Can use",
+      "inbound": "Used by"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "connections": "Connections",
+      "descriptor": "Descriptor"
+    }
   },
   "agentGraph": {
     "loading": "Loading graph...",

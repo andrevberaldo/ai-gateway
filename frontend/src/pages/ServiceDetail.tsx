@@ -1,14 +1,44 @@
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CopyField, useDialogs } from "../ui";
-import { Button } from "@mui/material";
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Divider,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Skeleton,
+  Stack,
+  Tab,
+  Tabs,
+  Typography,
+} from "@mui/material";
+import ArrowBack from "@mui/icons-material/ArrowBack";
+import ExpandMore from "@mui/icons-material/ExpandMore";
+import EditIcon from "@mui/icons-material/EditOutlined";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import KeyIcon from "@mui/icons-material/KeyOutlined";
+import BlockIcon from "@mui/icons-material/Block";
+import CheckIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
+import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import { api, type ServiceDetail } from "../api";
 import { useUser } from "../App";
-import { AgentGraph } from "../components/AgentGraph";
-import { ErrorText, SecretBox, Section, StatusBadge } from "../components/common";
+import { ServiceConnections } from "../components/ServiceConnections";
+import { ErrorText, SecretBox } from "../components/common";
 import { formatDateTime } from "../i18n/format";
+import { CopyField, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, type RowAction } from "../ui";
+
+type TabKey = "overview" | "connections" | "descriptor";
+const TABS: TabKey[] = ["overview", "connections", "descriptor"];
 
 export function ServiceDetailPage() {
   const { t } = useTranslation();
@@ -17,6 +47,8 @@ export function ServiceDetailPage() {
   const user = useUser();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab: TabKey = TABS.includes(params.get("tab") as TabKey) ? (params.get("tab") as TabKey) : "overview";
   const [secret, setSecret] = useState("");
   const detail = useQuery({
     queryKey: ["service", id],
@@ -28,6 +60,7 @@ export function ServiceDetailPage() {
     mutationFn: (body: object) => api.patch(`/api/v1/services/${id}`, body),
     onSuccess: () => {
       refresh();
+      qc.invalidateQueries({ queryKey: ["services"] });
       qc.invalidateQueries({ queryKey: ["graph"] });
     },
   });
@@ -38,141 +71,210 @@ export function ServiceDetailPage() {
   });
   const remove = useMutation({
     mutationFn: () => api.del(`/api/v1/services/${id}`),
-    onSuccess: () => navigate("/services"),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["services"] });
+      navigate("/services");
+    },
   });
 
-  if (detail.isLoading) return <p>{t("common.loading")}</p>;
+  if (detail.isLoading)
+    return (
+      <Stack spacing={2}>
+        <Skeleton variant="rounded" height={72} />
+        <Skeleton variant="rounded" height={240} />
+      </Stack>
+    );
   if (detail.error) return <ErrorText error={detail.error} />;
   const { service: s, descriptor, gateway_url, history, has_outbound_auth } = detail.data!;
-  const sum = descriptor?.summary ?? {};
-  const canManage = user.role === "admin" || user.id === s.owner_user_id;
+  const address = `${s.namespace}/${s.alias}`;
+  const isAdmin = user.role === "admin";
+  const canManage = isAdmin || user.id === s.owner_user_id;
+
+  const actions: RowAction[] = [
+    {
+      label: t("serviceDetail.renameAlias"),
+      icon: <EditIcon fontSize="small" />,
+      onClick: async () => {
+        const alias = await prompt({
+          title: t("serviceDetail.renameAlias"),
+          label: t("serviceDetail.newAliasPrompt"),
+          initial: s.alias,
+          confirmLabel: t("common.save"),
+        });
+        if (alias && alias !== s.alias) patch.mutate({ alias });
+      },
+    },
+    { label: t("serviceDetail.refreshDescriptor"), icon: <RefreshIcon fontSize="small" />, onClick: () => refetch.mutate() },
+    { label: t("serviceDetail.newApiKey"), icon: <KeyIcon fontSize="small" />, hidden: s.type !== "a2a", onClick: () => rotate.mutate() },
+    {
+      label: t("common.disable"),
+      icon: <BlockIcon fontSize="small" />,
+      hidden: s.status === "disabled",
+      onClick: () => patch.mutate({ status: "disabled" }),
+    },
+    {
+      label: t("serviceDetail.reactivate"),
+      icon: <CheckIcon fontSize="small" />,
+      hidden: s.status !== "disabled" || !isAdmin,
+      onClick: () => patch.mutate({ status: "active" }),
+    },
+    {
+      label: t("common.remove"),
+      icon: <DeleteIcon fontSize="small" />,
+      danger: true,
+      onClick: async () => {
+        if (await confirm({ title: t("common.confirmRemove", { name: address }), confirmLabel: t("common.remove"), danger: true }))
+          remove.mutate();
+      },
+    },
+  ];
 
   return (
     <>
-      <Section
-        title={`${s.name} (${s.namespace}/${s.alias})`}
-        actions={
-          canManage && (
-            <div className="row">
-              {user.role === "admin" && s.status === "pending" && (
-                <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.approve")}</Button>
-              )}
-              {s.status !== "disabled" ? (
-                <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "disabled" })}>{t("common.disable")}</Button>
-              ) : (
-                user.role === "admin" && <Button size="small" variant="outlined" onClick={() => patch.mutate({ status: "active" })}>{t("serviceDetail.reactivate")}</Button>
-              )}
-              <Button size="small" variant="outlined"
-                onClick={async () => {
-                  const alias = await prompt({
-                    title: t("serviceDetail.renameAlias"),
-                    label: t("serviceDetail.newAliasPrompt"),
-                    initial: s.alias,
-                    confirmLabel: t("common.save"),
-                  });
-                  if (alias && alias !== s.alias) patch.mutate({ alias });
-                }}
-              >
-                {t("serviceDetail.renameAlias")}
-              </Button>
-              <Button size="small" variant="outlined" onClick={() => refetch.mutate()}>{t("serviceDetail.refreshDescriptor")}</Button>
-              {s.type === "a2a" && <Button size="small" variant="outlined" onClick={() => rotate.mutate()}>{t("serviceDetail.newApiKey")}</Button>}
-              <Button size="small" variant="outlined"
-                color="error"
-                onClick={async () =>
-                  (await confirm({
-                    title: t("common.confirmRemove", { name: `${s.namespace}/${s.alias}` }),
-                    confirmLabel: t("common.remove"),
-                    danger: true,
-                  })) && remove.mutate()
-                }
-              >
-                {t("common.remove")}
-              </Button>
-            </div>
-          )
-        }
+      <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+        <IconButton component={RouterLink} to="/services" aria-label={t("serviceDetail.back")} sx={{ ml: -1, display: { xs: "none", md: "inline-flex" } }}>
+          <ArrowBack />
+        </IconButton>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Typography variant="h2" component="h1" sx={{ overflowWrap: "anywhere" }}>
+            {s.name || s.alias}
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 0.75, alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}>
+            <Typography variant="mono" color="text.secondary">
+              {address}
+            </Typography>
+            <TypeChip type={s.type} />
+            <StatusChip status={s.status} />
+          </Stack>
+        </Box>
+        {canManage && isAdmin && s.status === "pending" && (
+          <Button variant="contained" onClick={() => patch.mutate({ status: "active" })}>
+            {t("serviceDetail.approve")}
+          </Button>
+        )}
+        {canManage && <RowActions actions={actions} label={t("serviceDetail.actions")} />}
+      </Stack>
+
+      {s.last_error && <Alert severity="error">{s.last_error}</Alert>}
+      {secret && <SecretBox label={t("serviceDetail.newAgentApiKey")} value={secret} onClose={() => setSecret("")} />}
+
+      <Tabs
+        value={tab}
+        onChange={(_, v: TabKey) => setParams(v === "overview" ? {} : { tab: v }, { replace: true })}
+        variant="fullWidth"
+        sx={{ borderBottom: 1, borderColor: "divider", maxWidth: { md: 480 } }}
       >
-        {secret && <SecretBox label={t("serviceDetail.newAgentApiKey")} value={secret} onClose={() => setSecret("")} />}
-        <dl className="props">
-          <dt>{t("serviceDetail.props.status")}</dt>
-          <dd>
-            <StatusBadge status={s.status} /> {s.last_error && <span className="error">{s.last_error}</span>}
-          </dd>
-          <dt>{t("serviceDetail.props.type")}</dt>
-          <dd>{t(`types.${s.type}`)}</dd>
-          <dt>{t("serviceDetail.props.gatewayAddress")}</dt>
-          <dd>
-            <CopyField value={gateway_url} />
-          </dd>
-          <dt>{t("serviceDetail.props.realUrl")}</dt>
-          <dd>
-            <CopyField value={s.base_url} />
-          </dd>
-          <dt>{t("serviceDetail.props.outboundCredential")}</dt>
-          <dd>{has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}</dd>
-          <dt>{t("serviceDetail.props.description")}</dt>
-          <dd>{s.description || t("common.empty")}</dd>
-        </dl>
-      </Section>
+        <Tab value="overview" label={t("serviceDetail.tabs.overview")} />
+        <Tab value="connections" label={t("serviceDetail.tabs.connections")} />
+        <Tab value="descriptor" label={t("serviceDetail.tabs.descriptor")} />
+      </Tabs>
 
-      {s.type === "a2a" && (
-        <Section title={t("serviceDetail.agentView")}>
-          <AgentGraph serviceId={s.id} />
-        </Section>
-      )}
-      {s.type !== "a2a" && (
-        <Section title={t("serviceDetail.consumers")}>
-          <AgentGraph serviceId={s.id} />
-        </Section>
+      {tab === "overview" && (
+        <Card>
+          <CardContent sx={{ "&:last-child": { pb: 2 } }}>
+            <Stack divider={<Divider flexItem />} spacing={1.5}>
+              <Prop label={t("serviceDetail.props.gatewayAddress")}>
+                <CopyField value={gateway_url} />
+              </Prop>
+              <Prop label={t("serviceDetail.props.realUrl")}>
+                <CopyField value={s.base_url} />
+              </Prop>
+              <Prop label={t("serviceDetail.props.outboundCredential")}>
+                {has_outbound_auth ? t("serviceDetail.configured") : t("common.none")}
+              </Prop>
+              <Prop label={t("serviceDetail.props.lastSeen")}>
+                {s.last_seen_at ? <RelativeTime iso={s.last_seen_at} /> : t("common.empty")}
+              </Prop>
+              <Prop label={t("serviceDetail.props.description")}>{s.description || t("common.empty")}</Prop>
+            </Stack>
+          </CardContent>
+        </Card>
       )}
 
-      <Section title={t("serviceDetail.descriptorTitle", {
-          kind: descriptor?.kind ?? t("common.none"),
-          version: descriptor?.protocol_version ?? t("common.empty"),
-        })}>
-        {sum.skills && (
-          <ul>
-            {sum.skills.map((k) => (
-              <li key={k.id}>
-                <strong>{k.name}</strong>: {k.description}
-              </li>
-            ))}
-          </ul>
-        )}
-        {sum.tools && (
-          <ul>
-            {sum.tools.map((t) => (
-              <li key={t.name}>
-                <code>{t.name}</code>: {t.description}
-              </li>
-            ))}
-          </ul>
-        )}
-        {sum.operations && (
-          <ul>
-            {sum.operations.map((o) => (
-              <li key={o.method + o.path}>
-                <code>
-                  {o.method} {o.path}
-                </code>{" "}
-                {o.summary}
-              </li>
-            ))}
-          </ul>
-        )}
-        <details>
-          <summary>{t("serviceDetail.fullDescriptor", { count: history.length })}</summary>
-          <pre>{JSON.stringify(descriptor?.body, null, 2)}</pre>
-          <ul>
-            {history.map((h) => (
-              <li key={h.id}>
-                {formatDateTime(h.fetched_at)} · {h.hash.slice(0, 12)}
-              </li>
-            ))}
-          </ul>
-        </details>
-      </Section>
+      {tab === "connections" && <ServiceConnections serviceId={s.id} isAgent={s.type === "a2a"} />}
+
+      {tab === "descriptor" && (
+        <Stack spacing={2}>
+          <Card>
+            <CardContent sx={{ "&:last-child": { pb: 2 } }}>
+              <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                {t("serviceDetail.descriptorTitle", {
+                  kind: descriptor?.kind ?? t("common.none"),
+                  version: descriptor?.protocol_version ?? t("common.empty"),
+                })}
+              </Typography>
+              <Capabilities detail={detail.data!} />
+            </CardContent>
+          </Card>
+          <Accordion disableGutters variant="outlined">
+            <AccordionSummary expandIcon={<ExpandMore />}>
+              {t("serviceDetail.fullDescriptor", { count: history.length })}
+            </AccordionSummary>
+            <AccordionDetails>
+              <Box
+                component="pre"
+                sx={{ m: 0, p: 1.5, maxHeight: 400, overflow: "auto", bgcolor: "action.hover", borderRadius: 1, fontSize: 12 }}
+              >
+                {JSON.stringify(descriptor?.body, null, 2)}
+              </Box>
+              <List dense>
+                {history.map((h) => (
+                  <ListItem key={h.id} disableGutters>
+                    <ListItemText primary={formatDateTime(h.fetched_at)} secondary={h.hash.slice(0, 12)} />
+                  </ListItem>
+                ))}
+              </List>
+            </AccordionDetails>
+          </Accordion>
+        </Stack>
+      )}
     </>
+  );
+}
+
+function Prop({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Box sx={{ display: { sm: "grid" }, gridTemplateColumns: "200px 1fr", gap: 2, alignItems: "center" }}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Box sx={{ minWidth: 0, mt: { xs: 0.25, sm: 0 } }}>{children}</Box>
+    </Box>
+  );
+}
+
+/** Skills (A2A), tools (MCP) or operations (REST) from the descriptor summary. */
+function Capabilities({ detail }: { detail: ServiceDetail }) {
+  const { t } = useTranslation();
+  const sum = detail.descriptor?.summary ?? {};
+  const items: { key: string; primary: ReactNode; secondary?: string }[] = [
+    ...(sum.skills ?? []).map((k) => ({ key: k.id, primary: k.name, secondary: k.description })),
+    ...(sum.tools ?? []).map((tool) => ({
+      key: tool.name,
+      primary: <Typography variant="mono">{tool.name}</Typography>,
+      secondary: tool.description,
+    })),
+    ...(sum.operations ?? []).map((o) => ({
+      key: o.method + o.path,
+      primary: (
+        <Typography variant="mono">
+          <Box component="span" sx={{ fontWeight: 700 }}>
+            {o.method}
+          </Box>{" "}
+          {o.path}
+        </Typography>
+      ),
+      secondary: o.summary,
+    })),
+  ];
+  if (!items.length) return <Typography color="text.secondary">{t("serviceDetail.noCapabilities")}</Typography>;
+  return (
+    <List dense disablePadding>
+      {items.map((i) => (
+        <ListItem key={i.key} disableGutters>
+          <ListItemText primary={i.primary} secondary={i.secondary} />
+        </ListItem>
+      ))}
+    </List>
   );
 }

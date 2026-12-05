@@ -106,19 +106,36 @@
     "newApiKey": "Nova API key",
     "newAgentApiKey": "Nova API key do agente",
     "props": {
-      "status": "Status",
-      "type": "Tipo",
       "gatewayAddress": "Endereço no gateway",
       "realUrl": "URL real",
       "outboundCredential": "Credencial de saída",
-      "description": "Descrição"
+      "description": "Descrição",
+      "lastSeen": "Visto em"
     },
     "configured": "configurada",
-    "agentView": "Visão por agente",
-    "consumers": "Quem consome este serviço",
     "descriptorTitle": "Descritor ({{kind}}, versão {{version}})",
     "fullDescriptor_one": "Descritor completo e histórico ({{count}} versão)",
-    "fullDescriptor_other": "Descritor completo e histórico ({{count}} versões)"
+    "fullDescriptor_other": "Descritor completo e histórico ({{count}} versões)",
+    "back": "Voltar para serviços",
+    "actions": "Ações do serviço",
+    "agentViewHint": "Serviços que este agente pode chamar, e quem chama ele.",
+    "consumersHint": "Agentes e clientes que chamam este serviço.",
+    "view": "Visualização",
+    "viewList": "Lista",
+    "viewGraph": "Grafo",
+    "noConnections": "Nenhuma conexão ainda",
+    "callsTo": "Chamadas para {{name}}",
+    "noCapabilities": "O descritor não lista skills, ferramentas nem operações.",
+    "groups": {
+      "outbound": "Usa",
+      "available": "Pode usar",
+      "inbound": "Usado por"
+    },
+    "tabs": {
+      "overview": "Visão geral",
+      "connections": "Conexões",
+      "descriptor": "Descritor"
+    }
   },
   "agentGraph": {
     "loading": "Carregando grafo...",
