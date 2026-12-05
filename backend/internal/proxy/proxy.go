@@ -29,6 +29,7 @@ import (
 
 	"github.com/andrevberaldo/ai-gateway/backend/internal/auth"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/httpx"
+	"github.com/andrevberaldo/ai-gateway/backend/internal/obs"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/registry"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
@@ -56,6 +57,9 @@ type Proxy struct {
 	Transport http.RoundTripper
 	PublicURL string
 	Log       *slog.Logger
+	// Metrics and Live are optional; both are nil-safe.
+	Metrics *obs.Metrics
+	Live    *obs.Live
 }
 
 // Authenticate resolves the consumer from its API key.
@@ -123,10 +127,26 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 
 // Register adds the proxy routes to the mux.
 func (p *Proxy) Register(mux *http.ServeMux) {
-	mux.Handle("GET /s/{ns}/{alias}/.well-known/agent-card.json", httpx.Handler(p.agentCard))
-	mux.Handle("POST /s/{ns}/{alias}/a2a", httpx.Handler(p.a2a))
-	mux.Handle("/s/{ns}/{alias}/mcp", httpx.Handler(p.mcp))
-	mux.Handle("/s/{ns}/{alias}/rest/{path...}", httpx.Handler(p.rest))
+	mux.Handle("GET /s/{ns}/{alias}/.well-known/agent-card.json", p.handler(p.agentCard))
+	mux.Handle("POST /s/{ns}/{alias}/a2a", p.handler(p.a2a))
+	mux.Handle("/s/{ns}/{alias}/mcp", p.handler(p.mcp))
+	mux.Handle("/s/{ns}/{alias}/rest/{path...}", p.handler(p.rest))
+}
+
+// handler counts the calls refused before reaching a service, by error code.
+func (p *Proxy) handler(h httpx.Handler) http.Handler {
+	return httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		err := h(w, r)
+		if err != nil {
+			reason := "internal"
+			var e *httpx.Error
+			if errors.As(err, &e) {
+				reason = e.Code
+			}
+			p.Metrics.ProxyDenied(reason)
+		}
+		return err
+	})
 }
 
 // ---------- A2A ----------
@@ -249,8 +269,18 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 	connID string, upstream *url.URL, protocol, method, taskID string) {
 
 	start := time.Now()
+	svcRef := svc.Namespace + "/" + svc.Alias
+	liveKeys := obs.Keys(svc.ID, connID)
+	p.Metrics.ProxyStart(svcRef, protocol)
+	p.Live.Start(liveKeys)
+	info := obs.FromContext(r.Context())
+	log := obs.Logger(r.Context(), p.Log)
+
 	cred, credErr := p.Store.GetOutboundCredential(r.Context(), svc.ID)
 	if credErr != nil && !errors.Is(credErr, store.ErrNotFound) {
+		p.Metrics.ProxyDone(obs.ProxyCall{Service: svcRef, Protocol: protocol, Consumer: consumer.Ref(),
+			Status: http.StatusInternalServerError, Duration: time.Since(start)})
+		p.Live.Done(liveKeys, true)
 		httpx.WriteError(w, credErr)
 		return
 	}
@@ -279,29 +309,63 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 		},
 	}
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	body := &countingReader{r: r.Body}
+	if r.Body != nil && r.Body != http.NoBody {
+		r.Body = body
+	}
 	rp.ServeHTTP(rec, r)
 
+	elapsed := time.Since(start)
+	ttfb := elapsed
+	if !rec.first.IsZero() {
+		ttfb = rec.first.Sub(start)
+	}
 	entry := store.CallLog{
 		ConsumerKind: consumer.Kind, ConsumerID: consumer.ID, TargetServiceID: svc.ID,
 		Protocol: protocol, Method: method, TaskID: taskID, StatusCode: rec.status,
-		LatencyMS: int(time.Since(start).Milliseconds()),
+		LatencyMS: int(elapsed.Milliseconds()), TTFBMS: int(ttfb.Milliseconds()),
+		BytesIn: body.n, BytesOut: rec.bytes, RequestID: info.RequestID, TraceID: info.TraceID,
 	}
 	if connID != "" {
 		entry.ConnectionID = &connID
 	}
 	if upstreamErr != nil {
 		entry.Error = upstreamErr.Error()
-		p.Log.Warn("upstream failed", "service", svc.Namespace+"/"+svc.Alias, "err", upstreamErr)
+		log.Warn("upstream failed", "service", svcRef, "err", upstreamErr)
 	}
+	failed := upstreamErr != nil || rec.status >= 400
+	p.Metrics.ProxyDone(obs.ProxyCall{
+		Service: svcRef, Protocol: protocol, Consumer: consumer.Ref(), Status: rec.status,
+		UpstreamFailed: upstreamErr != nil, Duration: elapsed, TTFB: ttfb, BytesIn: body.n, BytesOut: rec.bytes,
+	})
+	p.Live.Done(liveKeys, failed)
+	log.Info("call", "service", svcRef, "consumer", consumer.Ref(), "protocol", protocol, "method", method,
+		"status", rec.status, "latency_ms", entry.LatencyMS, "ttfb_ms", entry.TTFBMS,
+		"bytes_in", body.n, "bytes_out", rec.bytes, "connection_id", connID)
 	// Logging must not delay the response or die with the request.
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := p.Store.InsertCall(ctx, entry); err != nil {
-			p.Log.Error("writing call_log", "err", err)
+			p.Metrics.CallLogError()
+			log.Error("writing call_log", "err", err)
 		}
 	}()
 }
+
+// countingReader counts the request bytes sent to the service.
+type countingReader struct {
+	r io.ReadCloser
+	n int64
+}
+
+func (c *countingReader) Read(b []byte) (int, error) {
+	n, err := c.r.Read(b)
+	c.n += int64(n)
+	return n, err
+}
+
+func (c *countingReader) Close() error { return c.r.Close() }
 
 func (p *Proxy) applyCredential(out *http.Request, cred store.Credential) {
 	secret, err := p.Sealer.Open(cred.SecretEnc)
@@ -373,18 +437,30 @@ type statusRecorder struct {
 	http.ResponseWriter
 	status int
 	wrote  bool
+	first  time.Time // when the response started (time to first byte)
+	bytes  int64
+}
+
+func (s *statusRecorder) mark() {
+	if s.first.IsZero() {
+		s.first = time.Now()
+	}
 }
 
 func (s *statusRecorder) WriteHeader(code int) {
 	if !s.wrote {
 		s.status, s.wrote = code, true
+		s.mark()
 	}
 	s.ResponseWriter.WriteHeader(code)
 }
 
 func (s *statusRecorder) Write(b []byte) (int, error) {
 	s.wrote = true
-	return s.ResponseWriter.Write(b)
+	s.mark()
+	n, err := s.ResponseWriter.Write(b)
+	s.bytes += int64(n)
+	return n, err
 }
 
 // Flush and Unwrap keep SSE streaming working through the recorder.

@@ -14,6 +14,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2a"
 
 	"github.com/andrevberaldo/ai-gateway/backend/internal/auth"
+	"github.com/andrevberaldo/ai-gateway/backend/internal/obs"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
 
@@ -27,6 +28,7 @@ type fakeStore struct {
 	conns     map[string]string // consumerID|targetID -> connID
 	outbound  map[string]store.Credential
 	calls     []store.CallLog
+	proxy     *Proxy
 }
 
 func (f *fakeStore) GetInboundKeyByPrefix(_ context.Context, prefix string) (store.Credential, error) {
@@ -75,14 +77,15 @@ func (f *fakeStore) InsertCall(_ context.Context, c store.CallLog) error {
 }
 
 type seen struct {
-	path, caller, authz, apiKey, query string
+	path, caller, authz, apiKey, query, requestID, traceparent string
 }
 
 func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 	t.Helper()
 	got := make(chan seen, 10)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got <- seen{r.URL.Path, r.Header.Get(CallerHeader), r.Header.Get("Authorization"), r.Header.Get(APIKeyHeader), r.URL.RawQuery}
+		got <- seen{r.URL.Path, r.Header.Get(CallerHeader), r.Header.Get("Authorization"), r.Header.Get(APIKeyHeader),
+			r.URL.RawQuery, r.Header.Get(obs.RequestIDHeader), r.Header.Get(obs.TraceparentHeader)}
 		if strings.HasSuffix(r.URL.Path, "/stream") {
 			w.Header().Set("Content-Type", "text/event-stream")
 			for i := 0; i < 3; i++ {
@@ -118,10 +121,14 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 			"svc-rest": {Kind: store.CredOutboundBearer, SecretEnc: sealer.Seal("segredo-do-crm")},
 		},
 	}
-	p := &Proxy{Store: fs, Sealer: sealer, Transport: http.DefaultTransport, PublicURL: "https://gw.example", Log: slog.New(slog.DiscardHandler)}
+	log := slog.New(slog.DiscardHandler)
+	metrics := obs.NewMetrics()
+	p := &Proxy{Store: fs, Sealer: sealer, Transport: http.DefaultTransport, PublicURL: "https://gw.example", Log: log,
+		Metrics: metrics, Live: obs.NewLive()}
+	fs.proxy = p
 	mux := http.NewServeMux()
 	p.Register(mux)
-	gw := httptest.NewServer(mux)
+	gw := httptest.NewServer(obs.Middleware(log, metrics, mux))
 	t.Cleanup(gw.Close)
 	return gw, fs, key, got
 }
@@ -270,4 +277,51 @@ func waitCalls(t *testing.T, fs *fakeStore, n int) {
 		<-timeAfter()
 	}
 	t.Fatalf("expected %d calls in the log", n)
+}
+
+func TestObservabilityFields(t *testing.T) {
+	gw, fs, key, got := setup(t)
+	req, _ := http.NewRequest("POST", gw.URL+"/s/andre/crm/rest/orders", strings.NewReader(`{"item":42}`))
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set(obs.RequestIDHeader, "req-abc")
+	req.Header.Set(obs.TraceparentHeader, "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.Header.Get(obs.TraceIDHeader) != "4bf92f3577b34da6a3ce929d0e0e4736" {
+		t.Errorf("X-Trace-Id = %q", resp.Header.Get(obs.TraceIDHeader))
+	}
+	s := <-got
+	if s.requestID != "req-abc" || !strings.HasPrefix(s.traceparent, "00-4bf92f3577b34da6a3ce929d0e0e4736-") {
+		t.Errorf("upstream ids: %q %q", s.requestID, s.traceparent)
+	}
+	waitCalls(t, fs, 1)
+	c := fs.calls[0]
+	if c.RequestID != "req-abc" || c.TraceID != "4bf92f3577b34da6a3ce929d0e0e4736" ||
+		c.BytesIn != int64(len(`{"item":42}`)) || c.BytesOut != int64(len(body)) || c.TTFBMS > c.LatencyMS {
+		t.Errorf("call log: %+v", c)
+	}
+	live := fs.proxy.Live.Snapshot()
+	// The call finished in the current second, which the live window only counts once it is over.
+	if svc := live["service:svc-rest"]; svc.Inflight != 0 {
+		t.Errorf("service still in flight: %+v", svc)
+	}
+}
+
+func TestDeniedCallsAreCounted(t *testing.T) {
+	gw, fs, key, _ := setup(t)
+	do(t, "POST", gw.URL+"/s/andre/billing/a2a", "", `{}`)
+	do(t, "GET", gw.URL+"/s/andre/fechado/rest/x", key, "")
+	srv := httptest.NewServer(fs.proxy.Metrics.Handler())
+	defer srv.Close()
+	resp := do(t, "GET", srv.URL, "", "")
+	b, _ := io.ReadAll(resp.Body)
+	for _, want := range []string{`gateway_proxy_denied_total{reason="unauthorized"} 1`, `gateway_proxy_denied_total{reason="not_found"} 1`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("missing %s", want)
+		}
+	}
 }

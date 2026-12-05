@@ -535,6 +535,7 @@ func (a *API) listCalls(w http.ResponseWriter, r *http.Request, _ *store.User) e
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	calls, err := a.Store.ListCalls(r.Context(), store.CallFilter{
 		ServiceID: q.Get("service_id"), ConnectionID: q.Get("connection_id"), Protocol: q.Get("protocol"), Limit: limit,
+		TraceID: q.Get("trace_id"), FailedOnly: q.Get("failed") == "true",
 	})
 	if err != nil {
 		return err

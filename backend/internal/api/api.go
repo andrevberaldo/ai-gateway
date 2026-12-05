@@ -11,6 +11,7 @@ import (
 
 	"github.com/andrevberaldo/ai-gateway/backend/internal/auth"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/httpx"
+	"github.com/andrevberaldo/ai-gateway/backend/internal/obs"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/proxy"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/registry"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
@@ -26,6 +27,7 @@ type API struct {
 	SessionTTL   time.Duration
 	CookieSecure bool
 	Log          *slog.Logger
+	Live         *obs.Live // optional: live call rates kept by the proxy
 }
 
 type ctxKey struct{}
@@ -99,6 +101,8 @@ func (a *API) Register(mux *http.ServeMux) {
 	// Global graph, call log, tokens and users.
 	mux.Handle("GET /api/v1/graph", a.user(a.globalGraph))
 	mux.Handle("GET /api/v1/calls", a.user(a.listCalls))
+	mux.Handle("GET /api/v1/stats", a.user(a.stats))
+	mux.Handle("GET /api/v1/stats/live", a.user(a.liveStats))
 	mux.Handle("GET /api/v1/registration-tokens", a.admin(a.listTokens))
 	mux.Handle("POST /api/v1/registration-tokens", a.admin(a.createToken))
 	mux.Handle("DELETE /api/v1/registration-tokens/{id}", a.admin(a.revokeToken))
