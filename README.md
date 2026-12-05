@@ -227,6 +227,11 @@ curl -H "X-API-Key: $KEY" -H 'A2A-Version: 1.0' -X POST http://localhost:8080/s/
 curl -H "X-API-Key: $KEY" http://localhost:8080/s/andre/crm/rest/customers
 ```
 
+`examples/concierge` is an A2A agent that consumes through the gateway: for each message it discovers its
+connections, sends the text to every A2A agent and calls `add` on every MCP server, all in the caller's trace
+(`GATEWAY_URL`, `GATEWAY_API_KEY`, `PUBLIC_URL`, `ADDR`). With `AUTO_TRAFFIC_INTERVAL=10s` it also does this on
+its own, so the panel shows live traffic without anyone calling it.
+
 `examples/gateway-client` shows the same flow with the official SDKs: a2a-go reading the virtual card and the MCP go-sdk over Streamable HTTP. The key is also accepted as `Authorization: Bearer agw_...`.
 
 ## Management API (panel)
@@ -262,7 +267,7 @@ backend/
   internal/netguard/    HTTP client that blocks private networks (SSRF)
   internal/obs/         request and trace ids, request logs, Prometheus metrics, live rates
 frontend/               React panel + Vite + TanStack Query + React Flow
-examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST) and gateway-client
+examples/               echo-agent and concierge (A2A), calc-mcp (MCP), crm-api (REST) and gateway-client
 scripts/smoke.sh        end-to-end test
 ```
 
