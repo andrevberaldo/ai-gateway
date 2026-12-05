@@ -163,7 +163,15 @@
   },
   "graph": {
     "title": "Grafo geral",
-    "hint": "Clique num agente para abrir a visão dele. Setas tracejadas são conexões inativas."
+    "hint": "Toque num nó para ver os detalhes. Setas tracejadas são conexões inativas.",
+    "searchPlaceholder": "buscar por alias ou nome",
+    "empty": "Nada para mostrar",
+    "fullscreen": "Tela cheia",
+    "exitFullscreen": "Sair da tela cheia",
+    "connection": "Conexão",
+    "notConnected": "não conectado",
+    "openService": "Abrir serviço",
+    "enableConnection": "Habilitar conexão"
   },
   "connections": {
     "title": "Conexões",

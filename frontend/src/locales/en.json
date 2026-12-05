@@ -163,7 +163,15 @@
   },
   "graph": {
     "title": "Global graph",
-    "hint": "Click an agent to open its view. Dashed arrows are inactive connections."
+    "hint": "Tap a node to see its details. Dashed arrows are inactive connections.",
+    "searchPlaceholder": "search by alias or name",
+    "empty": "Nothing to show",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "connection": "Connection",
+    "notConnected": "not connected",
+    "openService": "Open service",
+    "enableConnection": "Enable connection"
   },
   "connections": {
     "title": "Connections",

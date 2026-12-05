@@ -2,9 +2,9 @@ import { Handle, Position, type Edge, type Node, type NodeProps } from "@xyflow/
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { GraphDTO, GraphEdgeDTO, GraphNodeDTO } from "../api";
-import type { Positioned } from "../layout";
+import type { Direction, Positioned } from "../layout";
 
-export type GwNode = Node<GraphNodeDTO["data"] & { role: GraphNodeDTO["role"] }, "gw">;
+export type GwNode = Node<GraphNodeDTO["data"] & { role: GraphNodeDTO["role"]; direction: Direction }, "gw">;
 
 const KNOWN_TYPES = ["a2a", "mcp", "rest", "app", "user"] as const;
 type KnownType = (typeof KNOWN_TYPES)[number];
@@ -12,26 +12,27 @@ const isKnownType = (t: string): t is KnownType => (KNOWN_TYPES as readonly stri
 
 export function GatewayNode({ data }: NodeProps<GwNode>) {
   const { t } = useTranslation();
+  const vertical = data.direction === "vertical";
   return (
     <div className={`gw-node type-${data.type} role-${data.role} status-${data.status}`}>
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={vertical ? Position.Top : Position.Left} />
       <div className="gw-node-name">{data.name}</div>
       <div className="gw-node-meta">
         <span className="badge">{isKnownType(data.type) ? t(`types.${data.type}`) : data.type}</span> {data.namespace}/{data.alias}
       </div>
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 }
 
 export const nodeTypes = { gw: GatewayNode };
 
-export function toFlowNodes(nodes: Positioned[]): GwNode[] {
+export function toFlowNodes(nodes: Positioned[], direction: Direction = "horizontal"): GwNode[] {
   return nodes.map((n) => ({
     id: n.id,
     type: "gw",
     position: n.position,
-    data: { ...n.data, role: n.role },
+    data: { ...n.data, role: n.role, direction },
   }));
 }
 

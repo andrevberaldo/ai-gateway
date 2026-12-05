@@ -31,6 +31,36 @@ describe("agentLayout", () => {
   });
 });
 
+describe("agentLayout, vertical", () => {
+  const g: GraphDTO = {
+    nodes: [
+      node("echo", "center"),
+      node("app", "inbound"),
+      node("calc", "outbound"),
+      node("api", "outbound"),
+      node("crm", "available"),
+    ],
+    edges: [],
+  };
+  const pos = Object.fromEntries(agentLayout(g, "vertical", 2).map((n) => [n.id, n.position]));
+
+  it("puts inbound above the agent and outbound below", () => {
+    expect(pos.app.y).toBeLessThan(pos.echo.y);
+    expect(pos.calc.y).toBeGreaterThan(pos.echo.y);
+  });
+
+  it("fills rows of two, enabled connections first", () => {
+    expect(pos.calc.y).toBe(pos.api.y);
+    expect(pos.api.x).toBeGreaterThan(pos.calc.x);
+    expect(pos.crm.y).toBeGreaterThan(pos.calc.y);
+  });
+
+  it("centers single nodes in their row", () => {
+    expect(pos.echo.x).toBe(pos.crm.x);
+    expect(pos.app.x).toBe(pos.echo.x);
+  });
+});
+
 describe("globalLayout", () => {
   it("places the target to the right of the consumer", () => {
     const g: GraphDTO = {
@@ -39,5 +69,14 @@ describe("globalLayout", () => {
     };
     const [a, b] = globalLayout(g);
     expect(b.position.x).toBeGreaterThan(a.position.x);
+  });
+
+  it("places the target below the consumer when vertical", () => {
+    const g: GraphDTO = {
+      nodes: [node("a", "node"), node("b", "node")],
+      edges: [{ id: "e", source: "a", target: "b", data: { status: "active" } }],
+    };
+    const [a, b] = globalLayout(g, "vertical");
+    expect(b.position.y).toBeGreaterThan(a.position.y);
   });
 });

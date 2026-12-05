@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GraphDTO, GraphNodeDTO } from "../api";
-import { groupGraph } from "./groupGraph";
+import { filterGraph, groupGraph } from "./groupGraph";
 
 const node = (id: string, role: GraphNodeDTO["role"], alias: string): GraphNodeDTO => ({
   id,
@@ -31,5 +31,17 @@ describe("groupGraph", () => {
     const groups = groupGraph(g, "ec");
     expect(groups.inbound.map((r) => r.node.id)).toEqual(["e"]);
     expect(groups.outbound).toEqual([]);
+  });
+});
+
+describe("filterGraph", () => {
+  it("keeps matches and their direct neighbors", () => {
+    const out = filterGraph(g, "echo");
+    expect(out.nodes.map((n) => n.id).sort()).toEqual(["c", "e"]);
+    expect(out.edges.map((e) => e.id)).toEqual(["4"]);
+  });
+
+  it("returns the whole graph for an empty search", () => {
+    expect(filterGraph(g, "  ")).toBe(g);
   });
 });
