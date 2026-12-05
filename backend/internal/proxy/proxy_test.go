@@ -99,7 +99,7 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 	key, prefix, hash := auth.NewAPIKey()
 	sealer := auth.NewSealer([32]byte{1})
 	card := a2a.AgentCard{
-		Name: "Faturamento", Description: "agente de teste",
+		Name: "Billing", Description: "test agent",
 		SupportedInterfaces: []*a2a.AgentInterface{a2a.NewAgentInterface(upstream.URL+"/invoke", a2a.TransportProtocolJSONRPC)},
 		Capabilities:        a2a.AgentCapabilities{Streaming: true, PushNotifications: true},
 	}
@@ -108,9 +108,9 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 		keyHash: hash, keyPrefix: prefix,
 		consumer: store.Consumer{Kind: store.KindService, ID: "caller-id", Namespace: "andre", Alias: "vendas"},
 		services: map[string]store.Service{
-			"andre/faturamento": {ID: "svc-a2a", Namespace: "andre", Alias: "faturamento", Type: store.TypeA2A, Status: store.StatusActive},
-			"andre/crm":         {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api"},
-			"andre/fechado":     {ID: "svc-closed", Namespace: "andre", Alias: "fechado", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL},
+			"andre/billing": {ID: "svc-a2a", Namespace: "andre", Alias: "billing", Type: store.TypeA2A, Status: store.StatusActive},
+			"andre/crm":     {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api"},
+			"andre/fechado": {ID: "svc-closed", Namespace: "andre", Alias: "fechado", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL},
 		},
 		desc:  map[string]store.Descriptor{"svc-a2a": {Body: cardJSON}},
 		conns: map[string]string{"caller-id|svc-a2a": "conn-1", "caller-id|svc-rest": "conn-2"},
@@ -142,31 +142,31 @@ func do(t *testing.T, method, url, key, body string) *http.Response {
 
 func TestA2AForwardRewritesIdentity(t *testing.T) {
 	gw, fs, key, got := setup(t)
-	resp := do(t, "POST", gw.URL+"/s/andre/faturamento/a2a", key,
+	resp := do(t, "POST", gw.URL+"/s/andre/billing/a2a", key,
 		`{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"taskId":"t-9"}}}`)
 	if resp.StatusCode != 200 {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 	s := <-got
 	if s.path != "/invoke" {
-		t.Errorf("path = %q, esperado /invoke", s.path)
+		t.Errorf("path = %q, want /invoke", s.path)
 	}
 	if s.caller != "andre/vendas" {
 		t.Errorf("caller = %q", s.caller)
 	}
 	if s.authz != "" || s.apiKey != "" {
-		t.Errorf("credencial do consumidor vazou para o destino: %q %q", s.authz, s.apiKey)
+		t.Errorf("consumer credential leaked to the upstream: %q %q", s.authz, s.apiKey)
 	}
 	waitCalls(t, fs, 1)
 	c := fs.calls[0]
 	if c.Method != "SendMessage" || c.TaskID != "t-9" || c.Protocol != "a2a" || *c.ConnectionID != "conn-1" {
-		t.Errorf("log inesperado: %+v", c)
+		t.Errorf("unexpected log: %+v", c)
 	}
 }
 
 func TestCallerHeaderCannotBeSpoofed(t *testing.T) {
 	gw, _, key, got := setup(t)
-	req, _ := http.NewRequest("POST", gw.URL+"/s/andre/faturamento/a2a", strings.NewReader(`{}`))
+	req, _ := http.NewRequest("POST", gw.URL+"/s/andre/billing/a2a", strings.NewReader(`{}`))
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set(CallerHeader, "outro/agente")
 	resp, err := http.DefaultClient.Do(req)
@@ -181,47 +181,47 @@ func TestCallerHeaderCannotBeSpoofed(t *testing.T) {
 
 func TestRequiresValidKey(t *testing.T) {
 	gw, _, _, _ := setup(t)
-	if r := do(t, "POST", gw.URL+"/s/andre/faturamento/a2a", "", `{}`); r.StatusCode != 401 {
-		t.Errorf("sem key: %d", r.StatusCode)
+	if r := do(t, "POST", gw.URL+"/s/andre/billing/a2a", "", `{}`); r.StatusCode != 401 {
+		t.Errorf("no key: %d", r.StatusCode)
 	}
-	if r := do(t, "POST", gw.URL+"/s/andre/faturamento/a2a", "agw_xxxxx_invalida", `{}`); r.StatusCode != 401 {
-		t.Errorf("key inválida: %d", r.StatusCode)
+	if r := do(t, "POST", gw.URL+"/s/andre/billing/a2a", "agw_xxxxx_invalid", `{}`); r.StatusCode != 401 {
+		t.Errorf("invalid key: %d", r.StatusCode)
 	}
 }
 
 func TestNoConnectionLooksLikeNotFound(t *testing.T) {
 	gw, _, key, _ := setup(t)
 	if r := do(t, "GET", gw.URL+"/s/andre/fechado/rest/x", key, ""); r.StatusCode != 404 {
-		t.Errorf("sem conexão: %d", r.StatusCode)
+		t.Errorf("no connection: %d", r.StatusCode)
 	}
 	if r := do(t, "GET", gw.URL+"/s/andre/naoexiste/rest/x", key, ""); r.StatusCode != 404 {
-		t.Errorf("inexistente: %d", r.StatusCode)
+		t.Errorf("nonexistent: %d", r.StatusCode)
 	}
 }
 
 func TestWrongProtocol(t *testing.T) {
 	gw, _, key, _ := setup(t)
 	if r := do(t, "POST", gw.URL+"/s/andre/crm/mcp", key, `{}`); r.StatusCode != 404 {
-		t.Errorf("tipo errado: %d", r.StatusCode)
+		t.Errorf("wrong type: %d", r.StatusCode)
 	}
 }
 
 func TestRESTForwardWithOutboundCredential(t *testing.T) {
 	gw, fs, key, got := setup(t)
-	resp := do(t, "GET", gw.URL+"/s/andre/crm/rest/clientes/42?ativo=true", key, "")
+	resp := do(t, "GET", gw.URL+"/s/andre/crm/rest/customers/42?active=true", key, "")
 	if resp.StatusCode != 200 {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 	s := <-got
-	if s.path != "/api/clientes/42" || s.query != "ativo=true" {
-		t.Errorf("destino = %q ? %q", s.path, s.query)
+	if s.path != "/api/customers/42" || s.query != "active=true" {
+		t.Errorf("upstream = %q ? %q", s.path, s.query)
 	}
 	if s.authz != "Bearer segredo-do-crm" {
-		t.Errorf("credencial de saída = %q", s.authz)
+		t.Errorf("outbound credential = %q", s.authz)
 	}
 	waitCalls(t, fs, 1)
-	if fs.calls[0].Method != "GET /clientes/42" {
-		t.Errorf("método no log = %q", fs.calls[0].Method)
+	if fs.calls[0].Method != "GET /customers/42" {
+		t.Errorf("logged method = %q", fs.calls[0].Method)
 	}
 }
 
@@ -230,13 +230,13 @@ func TestSSEStreamsThrough(t *testing.T) {
 	resp := do(t, "GET", gw.URL+"/s/andre/crm/rest/stream", key, "")
 	body, _ := io.ReadAll(resp.Body)
 	if strings.Count(string(body), "data: evento") != 3 {
-		t.Errorf("stream incompleto: %q", body)
+		t.Errorf("incomplete stream: %q", body)
 	}
 }
 
 func TestVirtualCard(t *testing.T) {
 	gw, _, key, _ := setup(t)
-	resp := do(t, "GET", gw.URL+"/s/andre/faturamento/.well-known/agent-card.json", key, "")
+	resp := do(t, "GET", gw.URL+"/s/andre/billing/.well-known/agent-card.json", key, "")
 	if resp.StatusCode != 200 {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
@@ -244,16 +244,16 @@ func TestVirtualCard(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&card); err != nil {
 		t.Fatal(err)
 	}
-	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != "https://gw.example/s/andre/faturamento/a2a" {
+	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != "https://gw.example/s/andre/billing/a2a" {
 		t.Errorf("interfaces = %+v", card.SupportedInterfaces)
 	}
 	if card.Capabilities.PushNotifications {
-		t.Error("push notifications deveriam vir desligadas no MVP")
+		t.Error("push notifications should be off in the MVP")
 	}
 	if _, ok := card.SecuritySchemes["gatewayApiKey"]; !ok {
-		t.Error("faltou o security scheme do gateway")
+		t.Error("missing the gateway security scheme")
 	}
-	if card.Name != "Faturamento" {
+	if card.Name != "Billing" {
 		t.Errorf("name = %q", card.Name)
 	}
 }
@@ -269,5 +269,5 @@ func waitCalls(t *testing.T, fs *fakeStore, n int) {
 		}
 		<-timeAfter()
 	}
-	t.Fatalf("esperava %d chamadas no log", n)
+	t.Fatalf("expected %d calls in the log", n)
 }

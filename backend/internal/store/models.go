@@ -17,7 +17,7 @@ const (
 
 func (t ServiceType) Valid() bool { return t == TypeA2A || t == TypeMCP || t == TypeREST }
 
-// Status de serviço.
+// Service statuses.
 const (
 	StatusPending   = "pending"
 	StatusActive    = "active"
@@ -25,13 +25,13 @@ const (
 	StatusDisabled  = "disabled"
 )
 
-// Tipos de dono de nome, credencial e conexão.
+// Owner kinds for names, credentials and connections.
 const (
 	KindService = "service"
 	KindClient  = "client"
 )
 
-// Tipos de credencial.
+// Credential kinds.
 const (
 	CredInboundAPIKey  = "inbound_api_key"
 	CredOutboundBearer = "outbound_bearer"
@@ -90,7 +90,7 @@ type Service struct {
 	UpdatedAt           time.Time   `db:"updated_at" json:"updated_at"`
 }
 
-// Reachable diz se o serviço aceita tráfego pelo proxy.
+// Reachable reports whether the service accepts traffic through the proxy.
 func (s *Service) Reachable() bool {
 	return s.Status == StatusActive || s.Status == StatusUnhealthy
 }
@@ -155,7 +155,7 @@ type CallLog struct {
 	CreatedAt       time.Time `db:"created_at" json:"created_at"`
 }
 
-// Consumer identifica quem chama o gateway: um agente (serviço a2a) ou um cliente externo.
+// Consumer identifies who calls the gateway: an agent (a2a service) or an external client.
 type Consumer struct {
 	Kind      string `json:"kind"`
 	ID        string `json:"id"`
@@ -165,14 +165,14 @@ type Consumer struct {
 
 func (c Consumer) Ref() string { return c.Namespace + "/" + c.Alias }
 
-// ReachableService é um item da descoberta.
+// ReachableService is a discovery item.
 type ReachableService struct {
 	Service
 	ConnectionID string          `db:"connection_id" json:"connection_id"`
 	Summary      json.RawMessage `db:"summary" json:"summary"`
 }
 
-// NewID gera um UUID v4.
+// NewID generates a UUID v4.
 func NewID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

@@ -1,21 +1,21 @@
 openapi: 3.0.3
 info:
-  title: CRM de exemplo
+  title: Sample CRM
   version: "0.1.0"
-  description: API REST mínima para testar o gateway
+  description: Minimal REST API for testing the gateway
 paths:
-  /clientes:
+  /customers:
     get:
-      operationId: listarClientes
-      summary: Lista os clientes
+      operationId: listCustomers
+      summary: Lists customers
       responses:
-        "200": {description: Lista de clientes}
-  /clientes/{id}:
+        "200": {description: List of customers}
+  /customers/{id}:
     get:
-      operationId: obterCliente
-      summary: Busca um cliente pelo id
+      operationId: getCustomer
+      summary: Gets a customer by id
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: O cliente}
-        "404": {description: Não encontrado}
+        "200": {description: The customer}
+        "404": {description: Not found}

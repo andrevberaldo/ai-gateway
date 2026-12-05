@@ -37,7 +37,7 @@ jobs:
       - run: npm run build
 
   smoke:
-    # Sobe tudo com docker compose e roda o teste ponta a ponta.
+    # Bring everything up with docker compose and run the end-to-end test.
     runs-on: ubuntu-latest
     needs: [backend, examples, frontend]
     steps:

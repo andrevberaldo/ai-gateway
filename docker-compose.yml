@@ -1,6 +1,6 @@
-# Sobe o gateway, o Postgres, o painel e os três serviços de exemplo.
+# Starts the gateway, Postgres, the panel and the three example services.
 #   docker compose up --build
-#   painel: http://localhost:3000  (admin@example.com / admin12345)
+#   panel: http://localhost:3000  (admin@example.com / admin12345)
 #   gateway: http://localhost:8080
 services:
   postgres:
@@ -23,7 +23,7 @@ services:
       DATABASE_URL: postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable
       GATEWAY_PUBLIC_URL: http://localhost:8080
       GATEWAY_SECRET_KEY: ${GATEWAY_SECRET_KEY:-troque-esta-chave-em-producao}
-      # Os exemplos estão na rede interna do compose; em produção deixe false.
+      # The examples run on the compose internal network; keep this false in production.
       ALLOW_PRIVATE_NETWORKS: "true"
       REFRESH_INTERVAL: 1m
       BOOTSTRAP_ADMIN_EMAIL: admin@example.com
@@ -54,7 +54,7 @@ services:
     command: ["crm-api"]
     environment:
       ADDR: ":9003"
-      CRM_KEY: segredo-crm
+      CRM_KEY: crm-secret
 
 volumes:
   pgdata:

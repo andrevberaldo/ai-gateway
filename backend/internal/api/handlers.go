@@ -14,7 +14,7 @@ import (
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
 
-// ---------- registro e descoberta ----------
+// ---------- registration and discovery ----------
 
 func (a *API) registerService(w http.ResponseWriter, r *http.Request) error {
 	var in registry.RegisterInput
@@ -52,7 +52,7 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 	}
 	typ := r.URL.Query().Get("type")
 	if typ != "" && !store.ServiceType(typ).Valid() {
-		return httpx.BadRequest("type precisa ser a2a, mcp ou rest")
+		return httpx.BadRequest("type must be a2a, mcp or rest")
 	}
 	items, err := a.Store.ListReachable(r.Context(), consumer.Kind, consumer.ID, typ)
 	if err != nil {
@@ -65,7 +65,7 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 			Description: s.Description, Status: s.Status, URL: a.Registry.GatewayURL(s.Service), Summary: s.Summary,
 		}
 		if s.Type == store.TypeREST {
-			it.URL += "/" // operações ficam abaixo de .../rest/
+			it.URL += "/" // operations live under .../rest/
 		}
 		if s.Type == store.TypeA2A {
 			it.CardURL = a.Registry.PublicURL + "/s/" + s.Namespace + "/" + s.Alias + "/.well-known/agent-card.json"
@@ -76,7 +76,7 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// ---------- sessão ----------
+// ---------- session ----------
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
@@ -88,7 +88,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 	}
 	u, err := a.Store.GetUserByEmail(r.Context(), in.Email)
 	if err != nil || !auth.CheckPassword(u.PasswordHash, in.Password) {
-		return httpx.NewError(http.StatusUnauthorized, "invalid_credentials", "e-mail ou senha inválidos")
+		return httpx.NewError(http.StatusUnauthorized, "invalid_credentials", "invalid email or password")
 	}
 	token, hash := auth.NewOpaqueToken()
 	expires := time.Now().Add(a.SessionTTL)
@@ -117,7 +117,7 @@ func (a *API) me(w http.ResponseWriter, _ *http.Request, u *store.User) error {
 	return nil
 }
 
-// ---------- serviços ----------
+// ---------- services ----------
 
 func canManage(u *store.User, ownerID string) bool { return u.IsAdmin() || u.ID == ownerID }
 
@@ -165,7 +165,7 @@ func (a *API) getService(w http.ResponseWriter, r *http.Request, _ *store.User) 
 		return err
 	}
 	for i := range history {
-		history[i].Body = nil // o histórico mostra só metadados
+		history[i].Body = nil // history shows metadata only
 	}
 	_, outErr := a.Store.GetOutboundCredential(r.Context(), svc.ID)
 	hasKey, err := a.Store.HasInboundKey(r.Context(), store.KindService, svc.ID)
@@ -202,13 +202,13 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 		return err
 	}
 	if in.Alias != nil && !registry.ValidAlias(*in.Alias) {
-		return httpx.BadRequest("alias inválido")
+		return httpx.BadRequest("invalid alias")
 	}
 	if in.Status != nil {
 		if !validServiceStatus[*in.Status] {
-			return httpx.BadRequest("status precisa ser pending, active ou disabled")
+			return httpx.BadRequest("status must be pending, active or disabled")
 		}
-		// Só admin aprova; o dono pode desativar o próprio serviço.
+		// Only an admin approves; the owner can disable their own service.
 		if *in.Status != store.StatusDisabled && !u.IsAdmin() {
 			return httpx.ErrForbidden
 		}
@@ -259,7 +259,7 @@ func (a *API) refreshService(w http.ResponseWriter, r *http.Request, u *store.Us
 	return nil
 }
 
-// serviceCredentials rotaciona a API key do agente ou troca a credencial de saída.
+// serviceCredentials rotates the agent's API key or replaces the outbound credential.
 func (a *API) serviceCredentials(w http.ResponseWriter, r *http.Request, u *store.User) error {
 	svc, err := a.loadService(r)
 	if err != nil {
@@ -279,7 +279,7 @@ func (a *API) serviceCredentials(w http.ResponseWriter, r *http.Request, u *stor
 	switch in.Kind {
 	case store.CredInboundAPIKey:
 		if svc.Type != store.TypeA2A {
-			return httpx.BadRequest("só agentes A2A têm API key de consumo")
+			return httpx.BadRequest("only A2A agents have a consumer API key")
 		}
 		key, prefix, hash := auth.NewAPIKey()
 		if err := a.Store.ReplaceInboundKey(r.Context(), store.KindService, svc.ID, prefix, hash); err != nil {
@@ -289,7 +289,7 @@ func (a *API) serviceCredentials(w http.ResponseWriter, r *http.Request, u *stor
 		return nil
 	case store.CredOutboundBearer, store.CredOutboundHeader:
 		if in.Value == "" || (in.Kind == store.CredOutboundHeader && in.HeaderName == "") {
-			return httpx.BadRequest("value (e header_name, para outbound_header) são obrigatórios")
+			return httpx.BadRequest("value (and header_name, for outbound_header) are required")
 		}
 		var header *string
 		if in.Kind == store.CredOutboundHeader {
@@ -299,7 +299,7 @@ func (a *API) serviceCredentials(w http.ResponseWriter, r *http.Request, u *stor
 	case "outbound_none":
 		err = a.Store.SetOutboundCredential(r.Context(), svc.ID, "", nil, nil)
 	default:
-		return httpx.BadRequest("kind inválido")
+		return httpx.BadRequest("invalid kind")
 	}
 	if err != nil {
 		return err
@@ -308,7 +308,7 @@ func (a *API) serviceCredentials(w http.ResponseWriter, r *http.Request, u *stor
 	return nil
 }
 
-// ---------- clientes externos ----------
+// ---------- external clients ----------
 
 func (a *API) listClients(w http.ResponseWriter, r *http.Request, _ *store.User) error {
 	cs, err := a.Store.ListClients(r.Context())
@@ -329,10 +329,10 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request, u *store.User
 		return err
 	}
 	if !registry.ValidAlias(in.Alias) {
-		return httpx.BadRequest("alias inválido")
+		return httpx.BadRequest("invalid alias")
 	}
 	if in.Kind != "app" && in.Kind != "user" {
-		return httpx.BadRequest("kind precisa ser app ou user")
+		return httpx.BadRequest("kind must be app or user")
 	}
 	if in.Name == "" {
 		in.Name = in.Alias
@@ -377,7 +377,7 @@ func (a *API) patchClient(w http.ResponseWriter, r *http.Request, u *store.User)
 		return err
 	}
 	if in.Status != nil && *in.Status != "active" && *in.Status != "disabled" {
-		return httpx.BadRequest("status precisa ser active ou disabled")
+		return httpx.BadRequest("status must be active or disabled")
 	}
 	out, err := a.Store.PatchClient(r.Context(), c, in.Name, in.Status)
 	if err != nil {
@@ -412,7 +412,7 @@ func (a *API) rotateClientKey(w http.ResponseWriter, r *http.Request, u *store.U
 	return nil
 }
 
-// ---------- conexões ----------
+// ---------- connections ----------
 
 func (a *API) listConnections(w http.ResponseWriter, r *http.Request, _ *store.User) error {
 	q := r.URL.Query()
@@ -426,7 +426,7 @@ func (a *API) listConnections(w http.ResponseWriter, r *http.Request, _ *store.U
 	return nil
 }
 
-// consumerOwner devolve o dono do consumidor e confere se ele pode consumir.
+// consumerOwner returns the consumer's owner and checks that it can consume.
 func (a *API) consumerOwner(r *http.Request, kind, id string) (string, error) {
 	switch kind {
 	case store.KindService:
@@ -435,7 +435,7 @@ func (a *API) consumerOwner(r *http.Request, kind, id string) (string, error) {
 			return "", mapStoreErr(err)
 		}
 		if s.Type != store.TypeA2A {
-			return "", httpx.BadRequest("só agentes A2A consomem serviços")
+			return "", httpx.BadRequest("only A2A agents consume services")
 		}
 		return s.OwnerUserID, nil
 	case store.KindClient:
@@ -445,7 +445,7 @@ func (a *API) consumerOwner(r *http.Request, kind, id string) (string, error) {
 		}
 		return c.OwnerUserID, nil
 	}
-	return "", httpx.BadRequest("consumer_kind precisa ser service ou client")
+	return "", httpx.BadRequest("consumer_kind must be service or client")
 }
 
 func (a *API) createConnection(w http.ResponseWriter, r *http.Request, u *store.User) error {
@@ -461,12 +461,12 @@ func (a *API) createConnection(w http.ResponseWriter, r *http.Request, u *store.
 	if err != nil {
 		return err
 	}
-	// O usuário cria conexões que partem dos próprios consumidores.
+	// A user creates connections from their own consumers.
 	if !canManage(u, owner) {
 		return httpx.ErrForbidden
 	}
 	if in.ConsumerKind == store.KindService && in.ConsumerID == in.TargetServiceID {
-		return httpx.BadRequest("um agente não pode se conectar a si mesmo")
+		return httpx.BadRequest("an agent cannot connect to itself")
 	}
 	if _, err := a.Store.GetService(r.Context(), in.TargetServiceID); err != nil {
 		return mapStoreErr(err)
@@ -506,7 +506,7 @@ func (a *API) patchConnection(w http.ResponseWriter, r *http.Request, u *store.U
 		return err
 	}
 	if in.Status != "active" && in.Status != "inactive" {
-		return httpx.BadRequest("status precisa ser active ou inactive")
+		return httpx.BadRequest("status must be active or inactive")
 	}
 	out, err := a.Store.SetConnectionStatus(r.Context(), c.ID, in.Status)
 	if err != nil {
@@ -543,7 +543,7 @@ func (a *API) listCalls(w http.ResponseWriter, r *http.Request, _ *store.User) e
 	return nil
 }
 
-// ---------- tokens de registro ----------
+// ---------- registration tokens ----------
 
 func (a *API) listTokens(w http.ResponseWriter, r *http.Request, _ *store.User) error {
 	ts, err := a.Store.ListRegistrationTokens(r.Context())
@@ -574,7 +574,7 @@ func (a *API) createToken(w http.ResponseWriter, r *http.Request, u *store.User)
 	}
 	for _, t := range in.AllowedTypes {
 		if !store.ServiceType(t).Valid() {
-			return httpx.BadRequest("allowed_types aceita a2a, mcp e rest")
+			return httpx.BadRequest("allowed_types accepts a2a, mcp and rest")
 		}
 	}
 	if _, err := a.Store.GetUserByID(r.Context(), in.OwnerUserID); err != nil {
@@ -609,7 +609,7 @@ func (a *API) revokeToken(w http.ResponseWriter, r *http.Request, _ *store.User)
 	return nil
 }
 
-// ---------- usuários ----------
+// ---------- users ----------
 
 var handleRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`)
 
@@ -633,10 +633,10 @@ func (a *API) createUser(w http.ResponseWriter, r *http.Request, _ *store.User) 
 		return err
 	}
 	if !handleRe.MatchString(in.Handle) {
-		return httpx.BadRequest("handle (namespace) inválido: use a-z, 0-9 e hífen")
+		return httpx.BadRequest("invalid handle (namespace): use a-z, 0-9 and hyphens")
 	}
 	if in.Role != "admin" && in.Role != "user" {
-		return httpx.BadRequest("role precisa ser admin ou user")
+		return httpx.BadRequest("role must be admin or user")
 	}
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
@@ -650,5 +650,5 @@ func (a *API) createUser(w http.ResponseWriter, r *http.Request, _ *store.User) 
 	return nil
 }
 
-// ValidHandle é usado no bootstrap do admin.
+// ValidHandle is used when bootstrapping the admin.
 func ValidHandle(h string) bool { return handleRe.MatchString(h) }

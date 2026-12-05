@@ -1,5 +1,5 @@
-// Package api é a API REST de gestão usada pelo painel, mais a rota de
-// registro dos serviços e a descoberta dos consumidores.
+// Package api is the management REST API used by the panel, plus the service
+// registration route and consumer discovery.
 package api
 
 import (
@@ -35,7 +35,7 @@ func userFrom(ctx context.Context) *store.User {
 	return u
 }
 
-// user exige sessão válida.
+// user requires a valid session.
 func (a *API) user(h func(w http.ResponseWriter, r *http.Request, u *store.User) error) http.Handler {
 	return httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
 		c, err := r.Cookie(sessionCookie)
@@ -53,7 +53,7 @@ func (a *API) user(h func(w http.ResponseWriter, r *http.Request, u *store.User)
 	})
 }
 
-// admin exige sessão de administrador.
+// admin requires an administrator session.
 func (a *API) admin(h func(w http.ResponseWriter, r *http.Request, u *store.User) error) http.Handler {
 	return a.user(func(w http.ResponseWriter, r *http.Request, u *store.User) error {
 		if !u.IsAdmin() {
@@ -64,16 +64,16 @@ func (a *API) admin(h func(w http.ResponseWriter, r *http.Request, u *store.User
 }
 
 func (a *API) Register(mux *http.ServeMux) {
-	// Serviços e consumidores (sem sessão).
+	// Services and consumers (no session).
 	mux.Handle("POST /api/v1/services/register", httpx.Handler(a.registerService))
 	mux.Handle("GET /api/v1/discovery", httpx.Handler(a.discovery))
 
-	// Sessão.
+	// Session.
 	mux.Handle("POST /api/v1/auth/login", httpx.Handler(a.login))
 	mux.Handle("POST /api/v1/auth/logout", httpx.Handler(a.logout))
 	mux.Handle("GET /api/v1/auth/me", a.user(a.me))
 
-	// Serviços.
+	// Services.
 	mux.Handle("GET /api/v1/services", a.user(a.listServices))
 	mux.Handle("POST /api/v1/services", a.user(a.createService))
 	mux.Handle("GET /api/v1/services/{id}", a.user(a.getService))
@@ -83,20 +83,20 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/services/{id}/credentials", a.user(a.serviceCredentials))
 	mux.Handle("GET /api/v1/services/{id}/graph", a.user(a.serviceGraph))
 
-	// Clientes externos.
+	// External clients.
 	mux.Handle("GET /api/v1/clients", a.user(a.listClients))
 	mux.Handle("POST /api/v1/clients", a.user(a.createClient))
 	mux.Handle("PATCH /api/v1/clients/{id}", a.user(a.patchClient))
 	mux.Handle("DELETE /api/v1/clients/{id}", a.user(a.deleteClient))
 	mux.Handle("POST /api/v1/clients/{id}/credentials", a.user(a.rotateClientKey))
 
-	// Conexões.
+	// Connections.
 	mux.Handle("GET /api/v1/connections", a.user(a.listConnections))
 	mux.Handle("POST /api/v1/connections", a.user(a.createConnection))
 	mux.Handle("PATCH /api/v1/connections/{id}", a.user(a.patchConnection))
 	mux.Handle("DELETE /api/v1/connections/{id}", a.user(a.deleteConnection))
 
-	// Grafo geral, log, tokens e usuários.
+	// Global graph, call log, tokens and users.
 	mux.Handle("GET /api/v1/graph", a.user(a.globalGraph))
 	mux.Handle("GET /api/v1/calls", a.user(a.listCalls))
 	mux.Handle("GET /api/v1/registration-tokens", a.admin(a.listTokens))
@@ -106,7 +106,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/users", a.admin(a.createUser))
 }
 
-// mapStoreErr traduz erros do banco em respostas HTTP.
+// mapStoreErr maps database errors to HTTP responses.
 func mapStoreErr(err error) error {
 	switch {
 	case err == nil:
@@ -116,7 +116,7 @@ func mapStoreErr(err error) error {
 	case errors.Is(err, store.ErrNameTaken):
 		return httpx.Conflict(err.Error())
 	case errors.Is(err, store.ErrConflict):
-		return httpx.Conflict("já existe")
+		return httpx.Conflict("already exists")
 	}
 	return err
 }

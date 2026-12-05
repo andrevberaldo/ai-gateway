@@ -1,4 +1,4 @@
-// Package config carrega a configuração do gateway a partir de variáveis de ambiente.
+// Package config loads the gateway configuration from environment variables.
 package config
 
 import (
@@ -11,16 +11,16 @@ import (
 )
 
 type Config struct {
-	Addr                 string        // GATEWAY_ADDR, ex.: ":8080"; sem ele, usa ":$PORT" (Railway)
-	PublicURL            string        // GATEWAY_PUBLIC_URL, usado nos cards virtuais
+	Addr                 string        // GATEWAY_ADDR, e.g. ":8080"; defaults to ":$PORT" (Railway)
+	PublicURL            string        // GATEWAY_PUBLIC_URL, used in the virtual cards
 	DatabaseURL          string        // DATABASE_URL
-	SecretKey            [32]byte      // derivada de GATEWAY_SECRET_KEY; criptografa credenciais de saída
-	AllowPrivateNetworks bool          // ALLOW_PRIVATE_NETWORKS; true só em desenvolvimento
-	RefreshInterval      time.Duration // REFRESH_INTERVAL, ex.: "5m"
-	SessionTTL           time.Duration // SESSION_TTL, ex.: "12h"
+	SecretKey            [32]byte      // derived from GATEWAY_SECRET_KEY; encrypts outbound credentials
+	AllowPrivateNetworks bool          // ALLOW_PRIVATE_NETWORKS; true only in development
+	RefreshInterval      time.Duration // REFRESH_INTERVAL, e.g. "5m"
+	SessionTTL           time.Duration // SESSION_TTL, e.g. "12h"
 	CookieSecure         bool          // COOKIE_SECURE
 
-	// Usuário admin criado na primeira subida, se ainda não existir nenhum usuário.
+	// Admin user created on first start, if no user exists yet.
 	BootstrapAdminEmail    string
 	BootstrapAdminPassword string
 	BootstrapAdminHandle   string
@@ -46,7 +46,7 @@ func Load() (Config, error) {
 	}
 	secret := os.Getenv("GATEWAY_SECRET_KEY")
 	if len(secret) < 16 {
-		return c, fmt.Errorf("GATEWAY_SECRET_KEY precisa ter pelo menos 16 caracteres")
+		return c, fmt.Errorf("GATEWAY_SECRET_KEY must be at least 16 characters long")
 	}
 	c.SecretKey = sha256.Sum256([]byte(secret))
 	return c, nil

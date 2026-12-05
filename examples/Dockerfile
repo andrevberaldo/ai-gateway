@@ -1,4 +1,4 @@
-# Uma imagem com os quatro exemplos; o docker-compose escolhe qual rodar.
+# One image with all four examples; docker compose picks which one to run.
 FROM golang:1.26 AS build
 WORKDIR /src
 COPY go.mod go.sum ./

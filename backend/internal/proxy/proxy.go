@@ -1,15 +1,15 @@
-// Package proxy encaminha chamadas de consumidores (agentes e clientes externos)
-// para os serviços registrados, conferindo a conexão a cada requisição.
+// Package proxy forwards calls from consumers (agents and external clients)
+// to registered services, checking the connection on every request.
 //
-// Rotas atendidas, todas sob /s/{ns}/{alias}/:
+// Routes served, all under /s/{ns}/{alias}/:
 //
-//	GET  .well-known/agent-card.json  card virtual do agente (tipo a2a)
-//	POST a2a                          JSON-RPC A2A v1.0, inclusive streaming SSE
-//	*    mcp                          MCP Streamable HTTP (2026-07-28 e 2025-11-25)
-//	*    rest/{path...}               reverse proxy para a API REST
+//	GET  .well-known/agent-card.json  the agent's virtual card (a2a type)
+//	POST a2a                          A2A JSON-RPC v1.0, including SSE streaming
+//	*    mcp                          MCP Streamable HTTP (2026-07-28 and 2025-11-25)
+//	*    rest/{path...}               reverse proxy to the REST API
 //
-// O proxy é transparente: não desserializa o tráfego, só lê o método JSON-RPC
-// para o log. Isso mantém o streaming SSE e as sessões MCP intactos.
+// The proxy is transparent: it does not deserialize traffic, it only reads the
+// JSON-RPC method for the log. That keeps SSE streaming and MCP sessions intact.
 package proxy
 
 import (
@@ -33,13 +33,13 @@ import (
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
 
-// CallerHeader leva ao destino o ns/alias de quem chamou.
+// CallerHeader carries the caller's ns/alias to the upstream.
 const CallerHeader = "X-Gateway-Caller"
 
-// APIKeyHeader é onde o consumidor pode mandar a key (alternativa ao Bearer).
+// APIKeyHeader is where a consumer can send its key (an alternative to Bearer).
 const APIKeyHeader = "X-API-Key"
 
-// Store é o subconjunto do banco que o proxy usa.
+// Store is the subset of the database the proxy uses.
 type Store interface {
 	GetInboundKeyByPrefix(ctx context.Context, prefix string) (store.Credential, error)
 	ResolveConsumer(ctx context.Context, ownerKind, ownerID string) (store.Consumer, string, error)
@@ -58,7 +58,7 @@ type Proxy struct {
 	Log       *slog.Logger
 }
 
-// Authenticate resolve o consumidor a partir da API key.
+// Authenticate resolves the consumer from its API key.
 func (p *Proxy) Authenticate(r *http.Request) (store.Consumer, error) {
 	key := r.Header.Get(APIKeyHeader)
 	if key == "" {
@@ -85,12 +85,12 @@ func (p *Proxy) Authenticate(r *http.Request) (store.Consumer, error) {
 		return c, httpx.ErrUnauthorized
 	}
 	if status != store.StatusActive && status != store.StatusUnhealthy {
-		return c, httpx.NewError(http.StatusForbidden, "consumer_inactive", "consumidor pendente ou desativado")
+		return c, httpx.NewError(http.StatusForbidden, "consumer_inactive", "consumer is pending or disabled")
 	}
 	return c, nil
 }
 
-// target resolve o serviço do path e confere a conexão.
+// target resolves the service from the path and checks the connection.
 func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer, store.Service, string, error) {
 	consumer, err := p.Authenticate(r)
 	if err != nil {
@@ -103,7 +103,7 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 	if err != nil {
 		return consumer, svc, "", err
 	}
-	// Não revela que o serviço existe para quem não tem conexão.
+	// Do not reveal that the service exists to consumers without a connection.
 	connID, err := p.Store.FindActiveConnection(r.Context(), consumer.Kind, consumer.ID, svc.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		return consumer, svc, "", httpx.ErrNotFound
@@ -113,15 +113,15 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 	}
 	if svc.Type != want {
 		return consumer, svc, "", httpx.NewError(http.StatusNotFound, "wrong_protocol",
-			"este serviço é do tipo "+string(svc.Type))
+			"this service is of type "+string(svc.Type))
 	}
 	if !svc.Reachable() {
-		return consumer, svc, "", httpx.NewError(http.StatusServiceUnavailable, "service_unavailable", "serviço pendente ou desativado")
+		return consumer, svc, "", httpx.NewError(http.StatusServiceUnavailable, "service_unavailable", "service is pending or disabled")
 	}
 	return consumer, svc, connID, nil
 }
 
-// Register adiciona as rotas do proxy ao mux.
+// Register adds the proxy routes to the mux.
 func (p *Proxy) Register(mux *http.ServeMux) {
 	mux.Handle("GET /s/{ns}/{alias}/.well-known/agent-card.json", httpx.Handler(p.agentCard))
 	mux.Handle("POST /s/{ns}/{alias}/a2a", httpx.Handler(p.a2a))
@@ -156,7 +156,7 @@ func (p *Proxy) agentCard(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// VirtualCard reescreve o card para que o consumidor fale só com o gateway.
+// VirtualCard rewrites the card so the consumer only talks to the gateway.
 func VirtualCard(orig *a2a.AgentCard, publicURL string, svc store.Service) *a2a.AgentCard {
 	c := *orig
 	c.SupportedInterfaces = []*a2a.AgentInterface{{
@@ -166,14 +166,14 @@ func VirtualCard(orig *a2a.AgentCard, publicURL string, svc store.Service) *a2a.
 	}}
 	c.SecuritySchemes = a2a.NamedSecuritySchemes{
 		"gatewayApiKey": a2a.APIKeySecurityScheme{
-			Description: "API key emitida pelo gateway para o consumidor",
+			Description: "API key issued by the gateway to the consumer",
 			Location:    a2a.APIKeySecuritySchemeLocationHeader,
 			Name:        APIKeyHeader,
 		},
 	}
 	c.SecurityRequirements = a2a.SecurityRequirementsOptions{{"gatewayApiKey": {}}}
-	c.Signatures = nil // a assinatura original não vale para o card reescrito
-	// Push notifications passam pelo gateway só na fase 2.
+	c.Signatures = nil // the original signature is not valid for the rewritten card
+	// Push notifications go through the gateway only in phase 2.
 	c.Capabilities.PushNotifications = false
 	return &c
 }
@@ -193,7 +193,7 @@ func (p *Proxy) a2a(w http.ResponseWriter, r *http.Request) error {
 	}
 	up, err := url.Parse(iface.URL)
 	if err != nil {
-		return httpx.NewError(http.StatusBadGateway, "bad_card", "URL da interface inválida")
+		return httpx.NewError(http.StatusBadGateway, "bad_card", "invalid interface URL")
 	}
 	method, taskID := peekJSONRPC(r)
 	p.forward(w, r, consumer, svc, connID, up, "a2a", method, taskID)
@@ -211,15 +211,15 @@ func (p *Proxy) mcp(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	method := r.Header.Get("Mcp-Method") // 2026-07-28 manda o método no header
+	method := r.Header.Get("Mcp-Method") // 2026-07-28 sends the method in a header
 	if method == "" {
 		method, _ = peekJSONRPC(r)
 	}
 	if name := r.Header.Get("Mcp-Name"); name != "" {
 		method += " " + name
 	}
-	// Com um único upstream por serviço, as sessões da 2025-11-25 (Mcp-Session-Id)
-	// sempre caem no mesmo destino; o header passa adiante sem mudança.
+	// With a single upstream per service, 2025-11-25 sessions (Mcp-Session-Id)
+	// always land on the same target; the header is passed through unchanged.
 	p.forward(w, r, consumer, svc, connID, up, "mcp", method, "")
 	return nil
 }
@@ -243,7 +243,7 @@ func (p *Proxy) rest(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// ---------- encaminhamento comum ----------
+// ---------- shared forwarding ----------
 
 func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.Consumer, svc store.Service,
 	connID string, upstream *url.URL, protocol, method, taskID string) {
@@ -257,14 +257,14 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 	var upstreamErr error
 	rp := &httputil.ReverseProxy{
 		Transport:     p.Transport,
-		FlushInterval: -1, // repassa eventos SSE imediatamente
+		FlushInterval: -1, // forward SSE events immediately
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL = &url.URL{
 				Scheme: upstream.Scheme, Host: upstream.Host, Path: upstream.Path,
 				RawQuery: joinQuery(upstream.RawQuery, pr.In.URL.RawQuery),
 			}
 			pr.Out.Host = upstream.Host
-			// A credencial do consumidor nunca chega ao destino.
+			// The consumer's credential never reaches the upstream.
 			pr.Out.Header.Del("Authorization")
 			pr.Out.Header.Del(APIKeyHeader)
 			pr.Out.Header.Del("Cookie")
@@ -275,7 +275,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			upstreamErr = err
-			httpx.JSON(w, http.StatusBadGateway, httpx.NewError(http.StatusBadGateway, "upstream_error", "falha ao chamar o serviço"))
+			httpx.JSON(w, http.StatusBadGateway, httpx.NewError(http.StatusBadGateway, "upstream_error", "failed to call the service"))
 		},
 	}
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -291,14 +291,14 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 	}
 	if upstreamErr != nil {
 		entry.Error = upstreamErr.Error()
-		p.Log.Warn("upstream falhou", "service", svc.Namespace+"/"+svc.Alias, "err", upstreamErr)
+		p.Log.Warn("upstream failed", "service", svc.Namespace+"/"+svc.Alias, "err", upstreamErr)
 	}
-	// O log não deve atrasar a resposta nem morrer junto com a requisição.
+	// Logging must not delay the response or die with the request.
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := p.Store.InsertCall(ctx, entry); err != nil {
-			p.Log.Error("gravando call_log", "err", err)
+			p.Log.Error("writing call_log", "err", err)
 		}
 	}()
 }
@@ -306,7 +306,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 func (p *Proxy) applyCredential(out *http.Request, cred store.Credential) {
 	secret, err := p.Sealer.Open(cred.SecretEnc)
 	if err != nil {
-		p.Log.Error("abrindo credencial de saída", "credential", cred.ID, "err", err)
+		p.Log.Error("opening outbound credential", "credential", cred.ID, "err", err)
 		return
 	}
 	switch cred.Kind {
@@ -329,7 +329,7 @@ func joinQuery(a, b string) string {
 	return a + "&" + b
 }
 
-// peekJSONRPC lê o método e um eventual id de task sem consumir o corpo.
+// peekJSONRPC reads the method and any task id without consuming the body.
 func peekJSONRPC(r *http.Request) (method, taskID string) {
 	if r.Body == nil {
 		return "", ""
@@ -387,7 +387,7 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	return s.ResponseWriter.Write(b)
 }
 
-// Flush e Unwrap mantêm o streaming SSE funcionando através do recorder.
+// Flush and Unwrap keep SSE streaming working through the recorder.
 func (s *statusRecorder) Flush() {
 	if f, ok := s.ResponseWriter.(http.Flusher); ok {
 		f.Flush()

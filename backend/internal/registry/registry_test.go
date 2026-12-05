@@ -9,13 +9,13 @@ import (
 
 func TestValidAlias(t *testing.T) {
 	for alias, want := range map[string]bool{
-		"faturamento": true, "crm-mcp": true, "a1b": true,
+		"billing": true, "crm-mcp": true, "a1b": true,
 		"ab": false, "-abc": false, "abc-": false, "Abc": false, "a_b_c": false,
-		"a2345678901234567890123456789012345678901": false, // 41 caracteres
-		"a234567890123456789012345678901234567890":  true,  // 40 caracteres
+		"a2345678901234567890123456789012345678901": false, // 41 characters
+		"a234567890123456789012345678901234567890":  true,  // 40 characters
 	} {
 		if got := ValidAlias(alias); got != want {
-			t.Errorf("ValidAlias(%q) = %v, esperado %v", alias, got, want)
+			t.Errorf("ValidAlias(%q) = %v, want %v", alias, got, want)
 		}
 	}
 }
@@ -25,11 +25,11 @@ func TestParseOpenAPIYAML(t *testing.T) {
 openapi: 3.0.3
 info: {title: CRM, version: "1.0"}
 paths:
-  /clientes/{id}:
-    get: {operationId: obterCliente, summary: Busca um cliente}
-    delete: {operationId: removerCliente}
-  /clientes:
-    post: {operationId: criarCliente}
+  /customers/{id}:
+    get: {operationId: getCustomer, summary: Gets a customer}
+    delete: {operationId: deleteCustomer}
+  /customers:
+    post: {operationId: createCustomer}
 `)
 	f, err := ParseOpenAPI(doc)
 	if err != nil {
@@ -40,22 +40,22 @@ paths:
 		t.Fatal(err)
 	}
 	if sum.Title != "CRM" || len(sum.Operations) != 3 {
-		t.Fatalf("resumo inesperado: %+v", sum)
+		t.Fatalf("unexpected summary: %+v", sum)
 	}
-	if sum.Operations[0].Path != "/clientes" || sum.Operations[0].Method != "POST" {
-		t.Errorf("ordem inesperada: %+v", sum.Operations)
+	if sum.Operations[0].Path != "/customers" || sum.Operations[0].Method != "POST" {
+		t.Errorf("unexpected order: %+v", sum.Operations)
 	}
 }
 
 func TestParseOpenAPIRejects(t *testing.T) {
 	for name, doc := range map[string]string{
-		"swagger 2":   `{"swagger":"2.0","paths":{"/a":{"get":{}}}}`,
-		"sem paths":   `{"openapi":"3.1.0","info":{"title":"x"}}`,
-		"sem método":  `{"openapi":"3.1.0","paths":{"/a":{"parameters":[]}}}`,
-		"não é texto": "\x00\x01",
+		"swagger 2": `{"swagger":"2.0","paths":{"/a":{"get":{}}}}`,
+		"no paths":  `{"openapi":"3.1.0","info":{"title":"x"}}`,
+		"no method": `{"openapi":"3.1.0","paths":{"/a":{"parameters":[]}}}`,
+		"not text":  "\x00\x01",
 	} {
 		if _, err := ParseOpenAPI([]byte(doc)); err == nil {
-			t.Errorf("%s: deveria ser recusado", name)
+			t.Errorf("%s: should be rejected", name)
 		}
 	}
 }
@@ -72,6 +72,6 @@ func TestJSONRPCInterface(t *testing.T) {
 	}
 	card.SupportedInterfaces = card.SupportedInterfaces[:2]
 	if _, err := JSONRPCInterface(card); err == nil {
-		t.Error("card só com 0.3 deveria ser recusado")
+		t.Error("card with only 0.3 should be rejected")
 	}
 }

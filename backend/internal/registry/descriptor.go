@@ -21,7 +21,7 @@ import (
 
 const maxDescriptorBytes = 4 << 20
 
-// Fetched é o descritor obtido de um serviço, já validado.
+// Fetched is a service's descriptor, already validated.
 type Fetched struct {
 	Kind            string
 	Body            json.RawMessage
@@ -36,7 +36,7 @@ func (f Fetched) Hash() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Fetcher busca e valida o descritor de cada tipo de serviço.
+// Fetcher fetches and validates the descriptor for each service type.
 type Fetcher struct {
 	HTTP *http.Client
 }
@@ -50,7 +50,7 @@ func (f *Fetcher) Fetch(ctx context.Context, typ store.ServiceType, baseURL, des
 	case store.TypeREST:
 		return f.fetchOpenAPI(ctx, descriptorURL)
 	}
-	return Fetched{}, fmt.Errorf("tipo desconhecido %q", typ)
+	return Fetched{}, fmt.Errorf("unknown type %q", typ)
 }
 
 func (f *Fetcher) get(ctx context.Context, u string) ([]byte, error) {
@@ -64,7 +64,7 @@ func (f *Fetcher) get(ctx context.Context, u string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s respondeu %d", u, resp.StatusCode)
+		return nil, fmt.Errorf("GET %s returned %d", u, resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxDescriptorBytes))
 }
@@ -86,17 +86,17 @@ type skillSummary struct {
 func (f *Fetcher) fetchAgentCard(ctx context.Context, baseURL string) (Fetched, error) {
 	raw, err := f.get(ctx, strings.TrimRight(baseURL, "/")+"/.well-known/agent-card.json")
 	if err != nil {
-		return Fetched{}, fmt.Errorf("buscando Agent Card: %w", err)
+		return Fetched{}, fmt.Errorf("fetching Agent Card: %w", err)
 	}
 	var card a2a.AgentCard
 	if err := json.Unmarshal(raw, &card); err != nil {
-		return Fetched{}, fmt.Errorf("Agent Card inválido: %w", err)
+		return Fetched{}, fmt.Errorf("invalid Agent Card: %w", err)
 	}
 	if _, err := JSONRPCInterface(&card); err != nil {
 		return Fetched{}, err
 	}
 	if strings.TrimSpace(card.Name) == "" {
-		return Fetched{}, fmt.Errorf("Agent Card sem name")
+		return Fetched{}, fmt.Errorf("Agent Card has no name")
 	}
 	sum := agentSummary{Capabilities: card.Capabilities}
 	for _, s := range card.Skills {
@@ -105,14 +105,14 @@ func (f *Fetcher) fetchAgentCard(ctx context.Context, baseURL string) (Fetched, 
 	for _, i := range card.SupportedInterfaces {
 		sum.Interfaces = append(sum.Interfaces, fmt.Sprintf("%s %s", i.ProtocolBinding, i.ProtocolVersion))
 	}
-	body, _ := json.Marshal(card) // normalizado
+	body, _ := json.Marshal(card) // normalized
 	return Fetched{
 		Kind: "agent_card", Body: body, Summary: store.MustJSON(sum),
 		ProtocolVersion: string(a2a.Version), Name: card.Name, Description: card.Description,
 	}, nil
 }
 
-// JSONRPCInterface devolve a interface JSON-RPC v1.0 do card, que é a usada pelo proxy no MVP.
+// JSONRPCInterface returns the card's JSON-RPC v1.0 interface, the one the proxy uses in the MVP.
 func JSONRPCInterface(card *a2a.AgentCard) (*a2a.AgentInterface, error) {
 	for _, i := range card.SupportedInterfaces {
 		if i == nil || i.ProtocolBinding != a2a.TransportProtocolJSONRPC {
@@ -122,11 +122,11 @@ func JSONRPCInterface(card *a2a.AgentCard) (*a2a.AgentInterface, error) {
 			continue
 		}
 		if _, err := url.ParseRequestURI(i.URL); err != nil {
-			return nil, fmt.Errorf("interface JSON-RPC com URL inválida: %q", i.URL)
+			return nil, fmt.Errorf("JSON-RPC interface has an invalid URL: %q", i.URL)
 		}
 		return i, nil
 	}
-	return nil, fmt.Errorf("o Agent Card precisa de uma interface JSONRPC com protocolVersion %s", a2a.Version)
+	return nil, fmt.Errorf("the Agent Card needs a JSONRPC interface with protocolVersion %s", a2a.Version)
 }
 
 // ---------- MCP ----------
@@ -148,7 +148,7 @@ func (f *Fetcher) fetchMCP(ctx context.Context, endpoint string) (Fetched, error
 		Endpoint: endpoint, HTTPClient: f.HTTP, MaxRetries: -1,
 	}, nil)
 	if err != nil {
-		return Fetched{}, fmt.Errorf("conectando no MCP: %w", err)
+		return Fetched{}, fmt.Errorf("connecting to MCP: %w", err)
 	}
 	defer session.Close()
 
@@ -205,24 +205,24 @@ var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "p
 
 func (f *Fetcher) fetchOpenAPI(ctx context.Context, descriptorURL string) (Fetched, error) {
 	if descriptorURL == "" {
-		return Fetched{}, fmt.Errorf("descriptor_url é obrigatório para REST: aponte para o documento OpenAPI 3.x")
+		return Fetched{}, fmt.Errorf("descriptor_url is required for REST: point it to the OpenAPI 3.x document")
 	}
 	raw, err := f.get(ctx, descriptorURL)
 	if err != nil {
-		return Fetched{}, fmt.Errorf("buscando OpenAPI: %w", err)
+		return Fetched{}, fmt.Errorf("fetching OpenAPI: %w", err)
 	}
 	return ParseOpenAPI(raw)
 }
 
-// ParseOpenAPI aceita JSON ou YAML e valida o mínimo de um OpenAPI 3.x.
+// ParseOpenAPI accepts JSON or YAML and validates the minimum of an OpenAPI 3.x document.
 func ParseOpenAPI(raw []byte) (Fetched, error) {
 	var doc map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return Fetched{}, fmt.Errorf("OpenAPI ilegível: %w", err)
+		return Fetched{}, fmt.Errorf("unreadable OpenAPI: %w", err)
 	}
 	version, _ := doc["openapi"].(string)
 	if !strings.HasPrefix(version, "3.") {
-		return Fetched{}, fmt.Errorf("o documento precisa ser OpenAPI 3.x (campo openapi)")
+		return Fetched{}, fmt.Errorf("the document must be OpenAPI 3.x (openapi field)")
 	}
 	info, _ := doc["info"].(map[string]any)
 	title, _ := info["title"].(string)
@@ -230,7 +230,7 @@ func ParseOpenAPI(raw []byte) (Fetched, error) {
 	desc, _ := info["description"].(string)
 	paths, _ := doc["paths"].(map[string]any)
 	if len(paths) == 0 {
-		return Fetched{}, fmt.Errorf("o OpenAPI não tem nenhuma operação em paths")
+		return Fetched{}, fmt.Errorf("the OpenAPI document has no operations in paths")
 	}
 	sum := restSummary{OpenAPI: version, Title: title, Version: apiVersion, Operations: []OperationSummary{}}
 	for p, item := range paths {
@@ -246,7 +246,7 @@ func ParseOpenAPI(raw []byte) (Fetched, error) {
 		}
 	}
 	if len(sum.Operations) == 0 {
-		return Fetched{}, fmt.Errorf("o OpenAPI não tem nenhuma operação em paths")
+		return Fetched{}, fmt.Errorf("the OpenAPI document has no operations in paths")
 	}
 	sort.Slice(sum.Operations, func(i, j int) bool {
 		a, b := sum.Operations[i], sum.Operations[j]
@@ -257,7 +257,7 @@ func ParseOpenAPI(raw []byte) (Fetched, error) {
 	})
 	body, err := json.Marshal(doc)
 	if err != nil {
-		return Fetched{}, fmt.Errorf("OpenAPI não pôde ser convertido para JSON: %w", err)
+		return Fetched{}, fmt.Errorf("OpenAPI could not be converted to JSON: %w", err)
 	}
 	return Fetched{
 		Kind: "openapi", Body: body, Summary: store.MustJSON(sum),
