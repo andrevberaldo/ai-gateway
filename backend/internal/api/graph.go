@@ -7,8 +7,8 @@ import (
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
 
-// GraphNode e GraphEdge seguem o formato que o React Flow espera; o layout
-// (posições) fica por conta do front.
+// GraphNode and GraphEdge follow the shape React Flow expects; the layout
+// (positions) is up to the frontend.
 type GraphNode struct {
 	ID   string    `json:"id"`
 	Data NodeData  `json:"data"`
@@ -29,10 +29,10 @@ type GraphRole string
 
 const (
 	RoleCenter    GraphRole = "center"
-	RoleOutbound  GraphRole = "outbound"  // o agente consome
-	RoleInbound   GraphRole = "inbound"   // consomem o serviço
-	RoleAvailable GraphRole = "available" // pode ser habilitado
-	RoleNode      GraphRole = "node"      // grafo geral
+	RoleOutbound  GraphRole = "outbound"  // the agent consumes it
+	RoleInbound   GraphRole = "inbound"   // consumes the service
+	RoleAvailable GraphRole = "available" // can be enabled
+	RoleNode      GraphRole = "node"      // global graph
 )
 
 type GraphEdge struct {
@@ -71,8 +71,8 @@ func edgeFor(c store.Connection) GraphEdge {
 	return e
 }
 
-// serviceGraph é a visão por agente: o que ele consome (habilitadas), o que
-// pode habilitar (disponíveis) e quem consome ele (entrada).
+// serviceGraph is the per-agent view: what it consumes (enabled), what it can
+// enable (available) and who consumes it (inbound).
 func (a *API) serviceGraph(w http.ResponseWriter, r *http.Request, _ *store.User) error {
 	ctx := r.Context()
 	center, err := a.loadService(r)
@@ -105,7 +105,7 @@ func (a *API) serviceGraph(w http.ResponseWriter, r *http.Request, _ *store.User
 		}
 	}
 
-	// Entrada: quem consome este serviço.
+	// Inbound: who consumes this service.
 	inbound, err := a.Store.ListConnections(ctx, store.ConnectionFilter{TargetID: center.ID})
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func (a *API) serviceGraph(w http.ResponseWriter, r *http.Request, _ *store.User
 		g.Edges = append(g.Edges, edgeFor(c))
 	}
 
-	// Só agentes consomem: as setas de saída e as disponíveis valem para tipo a2a.
+	// Only agents consume: outbound and available edges apply to the a2a type.
 	if center.Type == store.TypeA2A {
 		outbound, err := a.Store.ListConnections(ctx, store.ConnectionFilter{ConsumerKind: store.KindService, ConsumerID: center.ID})
 		if err != nil {
@@ -142,7 +142,7 @@ func (a *API) serviceGraph(w http.ResponseWriter, r *http.Request, _ *store.User
 			}
 			g.Edges = append(g.Edges, edgeFor(c))
 		}
-		// Disponíveis: serviços aprovados sem conexão ainda.
+		// Available: approved services with no connection yet.
 		for _, s := range svcs {
 			if s.ID == center.ID || !s.Reachable() {
 				continue
@@ -160,7 +160,7 @@ func (a *API) serviceGraph(w http.ResponseWriter, r *http.Request, _ *store.User
 	return nil
 }
 
-// globalGraph mostra todos os serviços, clientes e conexões.
+// globalGraph shows every service, client and connection.
 func (a *API) globalGraph(w http.ResponseWriter, r *http.Request, _ *store.User) error {
 	ctx := r.Context()
 	svcs, err := a.Store.ListServices(ctx, store.ServiceFilter{})

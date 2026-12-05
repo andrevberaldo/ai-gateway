@@ -17,7 +17,7 @@ func TestIsBlocked(t *testing.T) {
 		"8.8.8.8":          false, "1.1.1.1": false, "2606:4700::1111": false,
 	} {
 		if got := IsBlocked(netip.MustParseAddr(ip)); got != want {
-			t.Errorf("IsBlocked(%s) = %v, esperado %v", ip, got, want)
+			t.Errorf("IsBlocked(%s) = %v, want %v", ip, got, want)
 		}
 	}
 }
@@ -27,11 +27,11 @@ func TestClientBlocksLoopback(t *testing.T) {
 	defer srv.Close()
 	_, err := Client(false, 2*time.Second).Get(srv.URL)
 	if !errors.Is(err, ErrPrivateAddress) {
-		t.Fatalf("esperava bloqueio, veio %v", err)
+		t.Fatalf("expected a block, got %v", err)
 	}
 	resp, err := Client(true, 2*time.Second).Get(srv.URL)
 	if err != nil {
-		t.Fatalf("com redes privadas liberadas: %v", err)
+		t.Fatalf("with private networks allowed: %v", err)
 	}
 	resp.Body.Close()
 }

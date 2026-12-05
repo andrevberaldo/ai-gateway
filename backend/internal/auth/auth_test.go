@@ -9,11 +9,11 @@ func TestAPIKeyRoundTrip(t *testing.T) {
 		t.Fatalf("ParseAPIKey(%q) = %q, %v", key, p, ok)
 	}
 	if !EqualHash(hash, HashToken(key)) {
-		t.Error("hash não confere")
+		t.Error("hash mismatch")
 	}
 	for _, bad := range []string{"", "agw_x", "abc_def_ghi", "agw__x", "agw_x_"} {
 		if _, ok := ParseAPIKey(bad); ok {
-			t.Errorf("%q deveria ser inválida", bad)
+			t.Errorf("%q should be invalid", bad)
 		}
 	}
 }
@@ -27,19 +27,19 @@ func TestSealer(t *testing.T) {
 	}
 	sealed[len(sealed)-1] ^= 1
 	if _, err := s.Open(sealed); err == nil {
-		t.Error("texto adulterado deveria falhar")
+		t.Error("tampered ciphertext should fail")
 	}
 	if _, err := NewSealer([32]byte{8}).Open(s.Seal("x")); err == nil {
-		t.Error("chave errada deveria falhar")
+		t.Error("wrong key should fail")
 	}
 }
 
 func TestPassword(t *testing.T) {
 	if _, err := HashPassword("curta"); err == nil {
-		t.Error("senha curta deveria falhar")
+		t.Error("short password should fail")
 	}
-	h, err := HashPassword("senha-longa-123")
-	if err != nil || !CheckPassword(h, "senha-longa-123") || CheckPassword(h, "outra") {
-		t.Error("bcrypt não confere")
+	h, err := HashPassword("long-password-123")
+	if err != nil || !CheckPassword(h, "long-password-123") || CheckPassword(h, "other") {
+		t.Error("bcrypt mismatch")
 	}
 }

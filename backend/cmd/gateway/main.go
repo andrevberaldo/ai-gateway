@@ -1,5 +1,5 @@
-// Comando gateway sobe o gateway de serviços de IA: proxy A2A/MCP/REST,
-// registro de serviços e API de gestão do painel.
+// Command gateway runs the AI services gateway: the A2A/MCP/REST proxy,
+// the service registry and the panel's management API.
 package main
 
 import (
@@ -24,7 +24,7 @@ import (
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(log); err != nil {
-		log.Error("gateway encerrado com erro", "err", err)
+		log.Error("gateway stopped with an error", "err", err)
 		os.Exit(1)
 	}
 }
@@ -51,7 +51,7 @@ func run(log *slog.Logger) error {
 
 	sealer := auth.NewSealer(cfg.SecretKey)
 	if cfg.AllowPrivateNetworks {
-		log.Warn("ALLOW_PRIVATE_NETWORKS=true: o gateway aceita destinos em rede privada (use só em desenvolvimento)")
+		log.Warn("ALLOW_PRIVATE_NETWORKS=true: the gateway accepts private network targets (development only)")
 	}
 	reg := &registry.Registry{
 		Store:     db,
@@ -80,11 +80,11 @@ func run(log *slog.Logger) error {
 		Addr:              cfg.Addr,
 		Handler:           logRequests(log, mux),
 		ReadHeaderTimeout: 10 * time.Second,
-		// Sem WriteTimeout: streams SSE de A2A e MCP podem durar minutos.
+		// No WriteTimeout: A2A and MCP SSE streams can last for minutes.
 	}
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("gateway no ar", "addr", cfg.Addr, "public_url", cfg.PublicURL)
+		log.Info("gateway listening", "addr", cfg.Addr, "public_url", cfg.PublicURL)
 		errCh <- srv.ListenAndServe()
 	}()
 	select {
@@ -105,11 +105,11 @@ func bootstrapAdmin(ctx context.Context, db *store.Store, cfg config.Config, log
 		return err
 	}
 	if cfg.BootstrapAdminEmail == "" || cfg.BootstrapAdminPassword == "" {
-		log.Warn("nenhum usuário cadastrado; defina BOOTSTRAP_ADMIN_EMAIL e BOOTSTRAP_ADMIN_PASSWORD para criar o admin")
+		log.Warn("no users found; set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to create the admin")
 		return nil
 	}
 	if !api.ValidHandle(cfg.BootstrapAdminHandle) {
-		return errors.New("BOOTSTRAP_ADMIN_HANDLE inválido")
+		return errors.New("invalid BOOTSTRAP_ADMIN_HANDLE")
 	}
 	hash, err := auth.HashPassword(cfg.BootstrapAdminPassword)
 	if err != nil {
@@ -118,7 +118,7 @@ func bootstrapAdmin(ctx context.Context, db *store.Store, cfg config.Config, log
 	if _, err := db.CreateUser(ctx, cfg.BootstrapAdminEmail, cfg.BootstrapAdminHandle, hash, "admin"); err != nil {
 		return err
 	}
-	log.Info("usuário admin criado", "email", cfg.BootstrapAdminEmail, "namespace", cfg.BootstrapAdminHandle)
+	log.Info("admin user created", "email", cfg.BootstrapAdminEmail, "namespace", cfg.BootstrapAdminHandle)
 	return nil
 }
 

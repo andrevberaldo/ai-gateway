@@ -1,6 +1,6 @@
-// crm-api é uma API REST mínima com OpenAPI 3.0, para testar o tipo rest.
-// Exige o header X-CRM-Key quando CRM_KEY estiver definido, para mostrar a
-// credencial de saída do gateway.
+// crm-api is a minimal REST API with OpenAPI 3.0, for testing the rest type.
+// It requires the X-CRM-Key header when CRM_KEY is set, to show the gateway's
+// outbound credential.
 package main
 
 import (
@@ -14,12 +14,12 @@ import (
 //go:embed openapi.yaml
 var spec []byte
 
-type Cliente struct {
+type Customer struct {
 	ID   string `json:"id"`
-	Nome string `json:"nome"`
+	Name string `json:"name"`
 }
 
-var clientes = map[string]Cliente{"1": {"1", "Acme"}, "2": {"2", "Globex"}}
+var customers = map[string]Customer{"1": {"1", "Acme"}, "2": {"2", "Globex"}}
 
 func main() {
 	addr := os.Getenv("ADDR")
@@ -35,29 +35,29 @@ func main() {
 	protected := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if key != "" && r.Header.Get("X-CRM-Key") != key {
-				http.Error(w, "credencial inválida", http.StatusUnauthorized)
+				http.Error(w, "invalid credential", http.StatusUnauthorized)
 				return
 			}
 			w.Header().Set("X-Seen-Caller", r.Header.Get("X-Gateway-Caller"))
 			h(w, r)
 		}
 	}
-	mux.HandleFunc("GET /clientes", protected(func(w http.ResponseWriter, _ *http.Request) {
-		list := make([]Cliente, 0, len(clientes))
-		for _, c := range clientes {
+	mux.HandleFunc("GET /customers", protected(func(w http.ResponseWriter, _ *http.Request) {
+		list := make([]Customer, 0, len(customers))
+		for _, c := range customers {
 			list = append(list, c)
 		}
 		writeJSON(w, list)
 	}))
-	mux.HandleFunc("GET /clientes/{id}", protected(func(w http.ResponseWriter, r *http.Request) {
-		c, ok := clientes[r.PathValue("id")]
+	mux.HandleFunc("GET /customers/{id}", protected(func(w http.ResponseWriter, r *http.Request) {
+		c, ok := customers[r.PathValue("id")]
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
 		writeJSON(w, c)
 	}))
-	log.Printf("crm-api em %s (OpenAPI em /openapi.yaml)", addr)
+	log.Printf("crm-api on %s (OpenAPI at /openapi.yaml)", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }
 

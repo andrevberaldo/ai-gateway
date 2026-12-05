@@ -1,5 +1,5 @@
-// Package registry cuida do registro de serviços (A2A, MCP e REST), da
-// validação dos descritores e do refresh periódico.
+// Package registry handles service registration (A2A, MCP and REST),
+// descriptor validation and the periodic refresh.
 package registry
 
 import (
@@ -19,10 +19,10 @@ import (
 
 var aliasRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$`)
 
-// ValidAlias segue ^[a-z0-9-]{3,40}$, sem hífen nas pontas.
+// ValidAlias follows ^[a-z0-9-]{3,40}$, with no hyphen at either end.
 func ValidAlias(a string) bool { return aliasRe.MatchString(a) }
 
-// OutboundAuth é a credencial que o gateway usa para chamar o serviço.
+// OutboundAuth is the credential the gateway uses to call the service.
 type OutboundAuth struct {
 	Kind       string `json:"kind"` // "bearer" ou "header"
 	HeaderName string `json:"header_name,omitempty"`
@@ -43,9 +43,9 @@ type RegisterInput struct {
 type RegisterResult struct {
 	Service store.Service `json:"service"`
 	Created bool          `json:"created"`
-	// APIKey só aparece quando uma key nova foi emitida (agentes A2A).
+	// APIKey is only set when a new key was issued (A2A agents).
 	APIKey string `json:"api_key,omitempty"`
-	// Gateway é o endereço do serviço através do gateway.
+	// Gateway is the service's address through the gateway.
 	Gateway string `json:"gateway_url"`
 }
 
@@ -64,7 +64,7 @@ func (r *Registry) GatewayURL(s store.Service) string {
 func normalizeURL(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", httpx.BadRequest("url precisa ser http(s) absoluta")
+		return "", httpx.BadRequest("url must be an absolute http(s) URL")
 	}
 	u.Fragment = ""
 	return strings.TrimRight(u.String(), "/"), nil
@@ -72,10 +72,10 @@ func normalizeURL(raw string) (string, error) {
 
 func (in *RegisterInput) validate() error {
 	if !in.Type.Valid() {
-		return httpx.BadRequest("type precisa ser a2a, mcp ou rest")
+		return httpx.BadRequest("type must be a2a, mcp or rest")
 	}
 	if !ValidAlias(in.Alias) {
-		return httpx.BadRequest("alias inválido: use 3 a 40 caracteres a-z, 0-9 e hífen")
+		return httpx.BadRequest("invalid alias: use 3 to 40 characters a-z, 0-9 and hyphens")
 	}
 	var err error
 	if in.URL, err = normalizeURL(in.URL); err != nil {
@@ -83,10 +83,10 @@ func (in *RegisterInput) validate() error {
 	}
 	if in.Type == store.TypeREST {
 		if in.DescriptorURL == "" {
-			return httpx.BadRequest("descriptor_url (OpenAPI) é obrigatório para REST")
+			return httpx.BadRequest("descriptor_url (OpenAPI) is required for REST")
 		}
 		if in.DescriptorURL, err = normalizeURL(in.DescriptorURL); err != nil {
-			return httpx.BadRequest("descriptor_url precisa ser http(s) absoluta")
+			return httpx.BadRequest("descriptor_url must be an absolute http(s) URL")
 		}
 	} else {
 		in.DescriptorURL = ""
@@ -96,19 +96,19 @@ func (in *RegisterInput) validate() error {
 		case "bearer":
 		case "header":
 			if a.HeaderName == "" {
-				return httpx.BadRequest("outbound_auth.header_name é obrigatório para kind=header")
+				return httpx.BadRequest("outbound_auth.header_name is required for kind=header")
 			}
 		default:
-			return httpx.BadRequest("outbound_auth.kind precisa ser bearer ou header")
+			return httpx.BadRequest("outbound_auth.kind must be bearer or header")
 		}
 		if a.Value == "" {
-			return httpx.BadRequest("outbound_auth.value é obrigatório")
+			return httpx.BadRequest("outbound_auth.value is required")
 		}
 	}
 	return nil
 }
 
-// RegisterWithToken é a rota usada pelos próprios serviços.
+// RegisterWithToken is the route services use to register themselves.
 func (r *Registry) RegisterWithToken(ctx context.Context, in RegisterInput) (RegisterResult, error) {
 	if in.RegistrationToken == "" {
 		return RegisterResult{}, httpx.ErrUnauthorized
@@ -124,7 +124,7 @@ func (r *Registry) RegisterWithToken(ctx context.Context, in RegisterInput) (Reg
 	err = r.Store.InTx(ctx, func(q *store.Queries) error {
 		tok, err := q.GetUsableRegistrationToken(ctx, auth.HashToken(in.RegistrationToken))
 		if errors.Is(err, store.ErrNotFound) {
-			return httpx.NewError(401, "invalid_token", "token de registro inválido, expirado ou já usado")
+			return httpx.NewError(401, "invalid_token", "registration token is invalid, expired or already used")
 		}
 		if err != nil {
 			return err
@@ -152,7 +152,7 @@ func (r *Registry) RegisterWithToken(ctx context.Context, in RegisterInput) (Reg
 	return res, err
 }
 
-// RegisterByUser é o cadastro manual pelo painel; entra ativo se for admin.
+// RegisterByUser is manual registration from the panel; it starts active for admins.
 func (r *Registry) RegisterByUser(ctx context.Context, user store.User, in RegisterInput) (RegisterResult, error) {
 	in.RegistrationToken = ""
 	if err := in.validate(); err != nil {
@@ -192,15 +192,15 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 	svc, err := q.GetServiceByBaseURL(ctx, in.URL)
 	switch {
 	case err == nil:
-		// Registrar de novo a mesma URL atualiza o serviço, se for do mesmo dono e do mesmo tipo.
+		// Registering the same URL again updates the service, if owner and type match.
 		if svc.OwnerUserID != owner.ID && !owner.IsAdmin() {
-			return res, httpx.Conflict("essa URL já está registrada por outro dono")
+			return res, httpx.Conflict("this URL is already registered by another owner")
 		}
 		if svc.Type != in.Type {
-			return res, httpx.Conflict("essa URL já está registrada com outro tipo")
+			return res, httpx.Conflict("this URL is already registered with another type")
 		}
 		if svc.Alias != in.Alias {
-			return res, httpx.Conflict(fmt.Sprintf("essa URL já está registrada com o alias %q", svc.Alias))
+			return res, httpx.Conflict(fmt.Sprintf("this URL is already registered with alias %q", svc.Alias))
 		}
 		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL); err != nil {
 			return res, err
@@ -211,7 +211,7 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 			BaseURL: in.URL, DescriptorURL: in.DescriptorURL, OwnerUserID: owner.ID, Status: status,
 		})
 		if errors.Is(err, store.ErrNameTaken) {
-			return res, httpx.Conflict(fmt.Sprintf("o alias %q já está em uso no namespace %q", in.Alias, owner.Handle))
+			return res, httpx.Conflict(fmt.Sprintf("alias %q is already in use in namespace %q", in.Alias, owner.Handle))
 		}
 		if err != nil {
 			return res, err
@@ -238,8 +238,8 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 		}
 	}
 
-	// Agentes recebem uma API key para consumir outros serviços. A key só é
-	// emitida uma vez; para trocar, use a rotação no painel.
+	// Agents get an API key to consume other services. The key is issued only
+	// once; to replace it, rotate it in the panel.
 	if svc.Type == store.TypeA2A {
 		has, err := q.HasInboundKey(ctx, store.KindService, svc.ID)
 		if err != nil {
@@ -261,7 +261,7 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 	return res, nil
 }
 
-// Refresh busca de novo o descritor de um serviço e atualiza sua saúde.
+// Refresh fetches a service's descriptor again and updates its health.
 func (r *Registry) Refresh(ctx context.Context, svc store.Service) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -281,7 +281,7 @@ func (r *Registry) Refresh(ctx context.Context, svc store.Service) error {
 	})
 }
 
-// RunRefresher roda o refresh de todos os serviços ativos a cada intervalo.
+// RunRefresher refreshes every active service on each interval.
 func (r *Registry) RunRefresher(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -293,7 +293,7 @@ func (r *Registry) RunRefresher(ctx context.Context, every time.Duration) {
 		}
 		svcs, err := r.Store.ListServices(ctx, store.ServiceFilter{})
 		if err != nil {
-			r.Log.Error("refresh: listando serviços", "err", err)
+			r.Log.Error("refresh: listing services", "err", err)
 			continue
 		}
 		for _, s := range svcs {
@@ -301,7 +301,7 @@ func (r *Registry) RunRefresher(ctx context.Context, every time.Duration) {
 				continue
 			}
 			if err := r.Refresh(ctx, s); err != nil {
-				r.Log.Warn("refresh falhou", "service", s.Namespace+"/"+s.Alias, "err", err)
+				r.Log.Warn("refresh failed", "service", s.Namespace+"/"+s.Alias, "err", err)
 			}
 		}
 	}

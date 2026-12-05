@@ -1,5 +1,5 @@
-// Package auth reúne geração e verificação de API keys, senhas, tokens e
-// a criptografia das credenciais que o gateway usa para chamar os serviços.
+// Package auth generates and verifies API keys, passwords and tokens, and
+// encrypts the credentials the gateway uses to call services.
 package auth
 
 import (
@@ -17,7 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// APIKeyPrefix identifica as keys emitidas pelo gateway.
+// APIKeyPrefix identifies keys issued by the gateway.
 const APIKeyPrefix = "agw"
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
@@ -25,20 +25,20 @@ var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 func randomToken(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
-		panic(err) // crypto/rand não falha em sistemas suportados
+		panic(err) // crypto/rand does not fail on supported systems
 	}
 	return strings.ToLower(b32.EncodeToString(b))
 }
 
-// NewAPIKey gera uma key no formato agw_<prefixo>_<segredo>.
-// O prefixo é guardado em claro para busca; a key inteira só como hash.
+// NewAPIKey generates a key in the form agw_<prefix>_<secret>.
+// The prefix is stored in plain text for lookup; the full key only as a hash.
 func NewAPIKey() (key, prefix, hash string) {
 	prefix = randomToken(5)
 	key = fmt.Sprintf("%s_%s_%s", APIKeyPrefix, prefix, randomToken(20))
 	return key, prefix, HashToken(key)
 }
 
-// ParseAPIKey devolve o prefixo de uma key bem formada.
+// ParseAPIKey returns the prefix of a well-formed key.
 func ParseAPIKey(key string) (prefix string, ok bool) {
 	parts := strings.Split(key, "_")
 	if len(parts) != 3 || parts[0] != APIKeyPrefix || parts[1] == "" || parts[2] == "" {
@@ -47,26 +47,26 @@ func ParseAPIKey(key string) (prefix string, ok bool) {
 	return parts[1], true
 }
 
-// NewOpaqueToken gera um token aleatório (sessões e tokens de registro).
+// NewOpaqueToken generates a random token (sessions and registration tokens).
 func NewOpaqueToken() (token, hash string) {
 	token = randomToken(32)
 	return token, HashToken(token)
 }
 
-// HashToken é suficiente para segredos de alta entropia gerados aqui.
+// HashToken is enough for the high-entropy secrets generated here.
 func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
 
-// EqualHash compara dois hashes em tempo constante.
+// EqualHash compares two hashes in constant time.
 func EqualHash(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 func HashPassword(pw string) (string, error) {
 	if len(pw) < 8 {
-		return "", errors.New("a senha precisa ter pelo menos 8 caracteres")
+		return "", errors.New("password must be at least 8 characters long")
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	return string(h), err
@@ -76,7 +76,7 @@ func CheckPassword(hash, pw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
 }
 
-// Sealer criptografa segredos com AES-256-GCM.
+// Sealer encrypts secrets with AES-256-GCM.
 type Sealer struct{ aead cipher.AEAD }
 
 func NewSealer(key [32]byte) *Sealer {
@@ -102,7 +102,7 @@ func (s *Sealer) Seal(plain string) []byte {
 func (s *Sealer) Open(sealed []byte) (string, error) {
 	n := s.aead.NonceSize()
 	if len(sealed) < n {
-		return "", errors.New("segredo criptografado inválido")
+		return "", errors.New("invalid encrypted secret")
 	}
 	plain, err := s.aead.Open(nil, sealed[:n], sealed[n:], nil)
 	if err != nil {

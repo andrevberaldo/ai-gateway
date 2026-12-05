@@ -1,5 +1,5 @@
-// echo-agent é um agente A2A v1.0 mínimo (a2a-go) que devolve o texto recebido
-// e diz quem chamou, a partir do header X-Gateway-Caller que o gateway envia.
+// echo-agent is a minimal A2A v1.0 agent (a2a-go) that returns the text it
+// receives and says who called, from the X-Gateway-Caller header the gateway sends.
 package main
 
 import (
@@ -20,7 +20,7 @@ func main() {
 
 	card := &a2a.AgentCard{
 		Name:        "Echo Agent",
-		Description: "Devolve a mensagem recebida e informa quem chamou",
+		Description: "Returns the received message and says who called",
 		Version:     "0.1.0",
 		SupportedInterfaces: []*a2a.AgentInterface{
 			a2a.NewAgentInterface(publicURL+"/invoke", a2a.TransportProtocolJSONRPC),
@@ -29,8 +29,8 @@ func main() {
 		DefaultOutputModes: []string{"text/plain"},
 		Capabilities:       a2a.AgentCapabilities{Streaming: true},
 		Skills: []a2a.AgentSkill{{
-			ID: "echo", Name: "Eco", Description: "Repete o texto recebido",
-			Tags: []string{"teste"}, Examples: []string{"olá"},
+			ID: "echo", Name: "Echo", Description: "Repeats the received text",
+			Tags: []string{"test"}, Examples: []string{"hello"},
 		}},
 	}
 
@@ -44,13 +44,13 @@ func main() {
 					}
 				}
 			}
-			caller := "desconhecido"
+			caller := "unknown"
 			for _, k := range []string{"X-Gateway-Caller", "x-gateway-caller"} {
 				if v, ok := ec.ServiceParams.Get(k); ok && len(v) > 0 {
 					caller = v[0]
 				}
 			}
-			reply := "eco para " + caller + ": " + strings.Join(text, " ")
+			reply := "echo for " + caller + ": " + strings.Join(text, " ")
 			yield(a2a.NewMessage(a2a.MessageRoleAgent, a2a.NewTextPart(reply)), nil)
 		}
 	})
@@ -58,7 +58,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/invoke", a2asrv.NewJSONRPCHandler(a2asrv.NewHandler(executor)))
 	mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(card))
-	log.Printf("echo-agent em %s (card em %s%s)", addr, publicURL, a2asrv.WellKnownAgentCardPath)
+	log.Printf("echo-agent on %s (card at %s%s)", addr, publicURL, a2asrv.WellKnownAgentCardPath)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }
 

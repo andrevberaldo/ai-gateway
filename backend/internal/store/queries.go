@@ -40,7 +40,7 @@ func many[T any](rows pgx.Rows, err error) ([]T, error) {
 	return v, err
 }
 
-// ---------- usuários e sessões ----------
+// ---------- users and sessions ----------
 
 func (q *Queries) CountUsers(ctx context.Context) (int, error) {
 	var n int
@@ -86,7 +86,7 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash string) error {
 	return err
 }
 
-// ---------- tokens de registro ----------
+// ---------- registration tokens ----------
 
 type NewRegistrationToken struct {
 	TokenHash    string
@@ -109,7 +109,7 @@ func (q *Queries) ListRegistrationTokens(ctx context.Context) ([]RegistrationTok
 	return many[RegistrationToken](q.db.Query(ctx, `SELECT `+tokenCols+` FROM registration_tokens ORDER BY created_at DESC`))
 }
 
-// GetUsableRegistrationToken trava a linha para o restante da transação.
+// GetUsableRegistrationToken locks the row for the rest of the transaction.
 func (q *Queries) GetUsableRegistrationToken(ctx context.Context, tokenHash string) (RegistrationToken, error) {
 	return one[RegistrationToken](q.db.Query(ctx, `SELECT `+tokenCols+` FROM registration_tokens
 		WHERE token_hash = $1 AND revoked_at IS NULL
@@ -131,7 +131,7 @@ func (q *Queries) RevokeRegistrationToken(ctx context.Context, id string) error 
 	return err
 }
 
-// ---------- nomes (namespace + alias) ----------
+// ---------- names (namespace + alias) ----------
 
 func (q *Queries) ReserveName(ctx context.Context, ns, alias, ownerKind, ownerID string) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO names (namespace, alias, owner_kind, owner_id) VALUES ($1, $2, $3, $4)`,
@@ -155,7 +155,7 @@ func (q *Queries) ReleaseName(ctx context.Context, ns, alias string) error {
 	return err
 }
 
-// ---------- serviços ----------
+// ---------- services ----------
 
 type NewService struct {
 	Namespace, Alias string
@@ -207,7 +207,7 @@ func (q *Queries) ListServices(ctx context.Context, f ServiceFilter) ([]Service,
 		ORDER BY namespace, alias`, f.Type, f.Status, f.Namespace))
 }
 
-// UpdateServiceRegistration atualiza um serviço que se registrou de novo.
+// UpdateServiceRegistration updates a service that registered again.
 func (q *Queries) UpdateServiceRegistration(ctx context.Context, id, name, description, descriptorURL string) error {
 	_, err := q.db.Exec(ctx, `UPDATE services SET name = $2, description = $3, descriptor_url = $4,
 		last_seen_at = now(), last_error = '', updated_at = now(),
@@ -252,7 +252,7 @@ func (q *Queries) DeleteService(ctx context.Context, svc Service) error {
 	return q.ReleaseName(ctx, svc.Namespace, svc.Alias)
 }
 
-// SetServiceHealth registra o resultado do refresh periódico.
+// SetServiceHealth records the result of the periodic refresh.
 func (q *Queries) SetServiceHealth(ctx context.Context, id string, healthy bool, errMsg string) error {
 	if healthy {
 		_, err := q.db.Exec(ctx, `UPDATE services SET last_seen_at = now(), last_error = '',
@@ -264,9 +264,9 @@ func (q *Queries) SetServiceHealth(ctx context.Context, id string, healthy bool,
 	return err
 }
 
-// ---------- descritores ----------
+// ---------- descriptors ----------
 
-// SaveDescriptor grava uma nova versão se o hash mudou e a marca como atual.
+// SaveDescriptor stores a new version if the hash changed and marks it current.
 func (q *Queries) SaveDescriptor(ctx context.Context, d Descriptor) (changed bool, err error) {
 	var current string
 	err = q.db.QueryRow(ctx, `SELECT d.hash FROM services s JOIN service_descriptors d ON d.id = s.current_descriptor_id
@@ -298,7 +298,7 @@ func (q *Queries) ListDescriptors(ctx context.Context, serviceID string) ([]Desc
 		WHERE service_id = $1 ORDER BY fetched_at DESC LIMIT 20`, serviceID))
 }
 
-// ---------- clientes externos ----------
+// ---------- external clients ----------
 
 func (q *Queries) CreateClient(ctx context.Context, ns, alias, name, kind, ownerID string) (Client, error) {
 	id := NewID()
@@ -341,9 +341,9 @@ func (q *Queries) DeleteClient(ctx context.Context, c Client) error {
 	return q.ReleaseName(ctx, c.Namespace, c.Alias)
 }
 
-// ---------- credenciais ----------
+// ---------- credentials ----------
 
-// ReplaceInboundKey revoga a key anterior do dono e grava a nova.
+// ReplaceInboundKey revokes the owner's previous key and stores the new one.
 func (q *Queries) ReplaceInboundKey(ctx context.Context, ownerKind, ownerID, prefix, hash string) error {
 	if _, err := q.db.Exec(ctx, `UPDATE credentials SET revoked_at = now()
 		WHERE owner_kind = $1 AND owner_id = $2 AND kind = 'inbound_api_key' AND revoked_at IS NULL`, ownerKind, ownerID); err != nil {
@@ -366,14 +366,14 @@ func (q *Queries) GetInboundKeyByPrefix(ctx context.Context, prefix string) (Cre
 		WHERE key_prefix = $1 AND kind = 'inbound_api_key' AND revoked_at IS NULL`, prefix))
 }
 
-// SetOutboundCredential troca a credencial que o gateway usa para chamar o serviço.
+// SetOutboundCredential replaces the credential the gateway uses to call the service.
 func (q *Queries) SetOutboundCredential(ctx context.Context, serviceID, kind string, enc []byte, header *string) error {
 	if _, err := q.db.Exec(ctx, `UPDATE credentials SET revoked_at = now() WHERE owner_kind = 'service' AND owner_id = $1
 		AND kind IN ('outbound_bearer', 'outbound_header') AND revoked_at IS NULL`, serviceID); err != nil {
 		return err
 	}
 	if kind == "" {
-		return nil // só remove
+		return nil // remove only
 	}
 	_, err := q.db.Exec(ctx, `INSERT INTO credentials (owner_kind, owner_id, kind, secret_enc, header_name)
 		VALUES ('service', $1, $2, $3, $4)`, serviceID, kind, enc, header)
@@ -385,7 +385,7 @@ func (q *Queries) GetOutboundCredential(ctx context.Context, serviceID string) (
 		AND owner_id = $1 AND kind IN ('outbound_bearer', 'outbound_header') AND revoked_at IS NULL`, serviceID))
 }
 
-// ResolveConsumer acha o agente ou cliente dono de uma credencial.
+// ResolveConsumer finds the agent or client that owns a credential.
 func (q *Queries) ResolveConsumer(ctx context.Context, ownerKind, ownerID string) (Consumer, string, error) {
 	c := Consumer{Kind: ownerKind, ID: ownerID}
 	var status, typ string
@@ -395,18 +395,18 @@ func (q *Queries) ResolveConsumer(ctx context.Context, ownerKind, ownerID string
 		err = q.db.QueryRow(ctx, `SELECT namespace, alias, status, type FROM services WHERE id = $1`, ownerID).
 			Scan(&c.Namespace, &c.Alias, &status, &typ)
 		if err == nil && typ != string(TypeA2A) {
-			return c, "", fmt.Errorf("só agentes A2A consomem serviços")
+			return c, "", fmt.Errorf("only A2A agents consume services")
 		}
 	case KindClient:
 		err = q.db.QueryRow(ctx, `SELECT namespace, alias, status FROM clients WHERE id = $1`, ownerID).
 			Scan(&c.Namespace, &c.Alias, &status)
 	default:
-		return c, "", fmt.Errorf("tipo de consumidor desconhecido")
+		return c, "", fmt.Errorf("unknown consumer kind")
 	}
 	return c, status, notFound(err)
 }
 
-// ---------- conexões ----------
+// ---------- connections ----------
 
 func (q *Queries) CreateConnection(ctx context.Context, kind, consumerID, targetID, createdBy string) (Connection, error) {
 	c, err := one[Connection](q.db.Query(ctx, `INSERT INTO connections (consumer_kind, consumer_id, target_service_id, created_by)
@@ -445,7 +445,7 @@ func (q *Queries) DeleteConnection(ctx context.Context, id string) error {
 	return err
 }
 
-// FindActiveConnection é consultada a cada chamada pelo proxy.
+// FindActiveConnection is queried by the proxy on every call.
 func (q *Queries) FindActiveConnection(ctx context.Context, kind, consumerID, targetID string) (string, error) {
 	var id string
 	err := q.db.QueryRow(ctx, `SELECT id FROM connections WHERE consumer_kind = $1 AND consumer_id = $2
@@ -453,7 +453,7 @@ func (q *Queries) FindActiveConnection(ctx context.Context, kind, consumerID, ta
 	return id, notFound(err)
 }
 
-// ListReachable devolve os serviços que um consumidor pode chamar (descoberta).
+// ListReachable returns the services a consumer can call (discovery).
 func (q *Queries) ListReachable(ctx context.Context, kind, consumerID, typ string) ([]ReachableService, error) {
 	return many[ReachableService](q.db.Query(ctx, `SELECT s.id, s.namespace, s.alias, s.type, s.name, s.description,
 			s.base_url, s.descriptor_url, s.owner_user_id, s.status, s.current_descriptor_id, s.last_seen_at,
@@ -466,7 +466,7 @@ func (q *Queries) ListReachable(ctx context.Context, kind, consumerID, typ strin
 		ORDER BY s.namespace, s.alias`, kind, consumerID, typ))
 }
 
-// ---------- log de chamadas ----------
+// ---------- call log ----------
 
 func (q *Queries) InsertCall(ctx context.Context, c CallLog) error {
 	_, err := q.db.Exec(ctx, `INSERT INTO call_log (connection_id, consumer_kind, consumer_id, target_service_id,
@@ -477,7 +477,7 @@ func (q *Queries) InsertCall(ctx context.Context, c CallLog) error {
 }
 
 type CallFilter struct {
-	ServiceID    string // como destino ou consumidor
+	ServiceID    string // as target or consumer
 	ConnectionID string
 	Protocol     string
 	Limit        int
@@ -494,7 +494,7 @@ func (q *Queries) ListCalls(ctx context.Context, f CallFilter) ([]CallLog, error
 		ORDER BY created_at DESC LIMIT $4`, f.ServiceID, f.ConnectionID, f.Protocol, f.Limit))
 }
 
-// MustJSON é usado ao montar resumos de descritores.
+// MustJSON is used when building descriptor summaries.
 func MustJSON(v any) json.RawMessage {
 	b, err := json.Marshal(v)
 	if err != nil {

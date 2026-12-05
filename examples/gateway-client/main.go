@@ -1,5 +1,5 @@
-// gateway-client mostra como um agente (ou cliente externo) usa o gateway:
-// descobre os serviços conectados e chama cada um pelo protocolo dele.
+// gateway-client shows how an agent (or external client) uses the gateway:
+// it discovers the connected services and calls each one over its protocol.
 //
 //	GATEWAY_URL=http://localhost:8080 GATEWAY_API_KEY=agw_... go run ./gateway-client
 package main
@@ -20,7 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// keyTransport põe a API key do gateway em toda requisição.
+// keyTransport adds the gateway API key to every request.
 type keyTransport struct{ key string }
 
 func (k keyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -42,7 +42,7 @@ func main() {
 	gateway := strings.TrimRight(env("GATEWAY_URL", "http://localhost:8080"), "/")
 	key := os.Getenv("GATEWAY_API_KEY")
 	if key == "" {
-		log.Fatal("defina GATEWAY_API_KEY")
+		log.Fatal("set GATEWAY_API_KEY")
 	}
 	httpc := &http.Client{Transport: keyTransport{key}, Timeout: 30 * time.Second}
 	ctx := context.Background()
@@ -52,7 +52,7 @@ func main() {
 		Services []service                         `json:"services"`
 	}
 	mustGetJSON(httpc, gateway+"/api/v1/discovery", &disc)
-	fmt.Printf("consumidor %s/%s enxerga %d serviço(s)\n", disc.Consumer.Namespace, disc.Consumer.Alias, len(disc.Services))
+	fmt.Printf("consumer %s/%s sees %d service(s)\n", disc.Consumer.Namespace, disc.Consumer.Alias, len(disc.Services))
 
 	failed := false
 	for _, s := range disc.Services {
@@ -68,7 +68,7 @@ func main() {
 		}
 		if err != nil {
 			failed = true
-			fmt.Printf("  [%s] %s: ERRO %v\n", s.Type, name, err)
+			fmt.Printf("  [%s] %s: ERROR %v\n", s.Type, name, err)
 		}
 	}
 	if failed {
@@ -86,19 +86,19 @@ func callA2A(ctx context.Context, httpc *http.Client, s service, name string) er
 		return err
 	}
 	res, err := client.SendMessage(ctx, &a2a.SendMessageRequest{
-		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart("olá pelo gateway")),
+		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart("hello through the gateway")),
 	})
 	if err != nil {
 		return err
 	}
 	b, _ := json.Marshal(res)
-	fmt.Printf("  [a2a] %s respondeu: %s\n", name, b)
+	fmt.Printf("  [a2a] %s replied: %s\n", name, b)
 	return nil
 }
 
 func callMCP(ctx context.Context, httpc *http.Client, s service, name string) error {
 	client := mcp.NewClient(&mcp.Implementation{Name: "gateway-client", Version: "0.1.0"}, nil)
-	// MCP_PROTOCOL_VERSION=2025-11-25 força a versão com sessão (Mcp-Session-Id).
+	// MCP_PROTOCOL_VERSION=2025-11-25 forces the stateful version (Mcp-Session-Id).
 	var opts *mcp.ClientSessionOptions
 	if v := os.Getenv("MCP_PROTOCOL_VERSION"); v != "" {
 		opts = &mcp.ClientSessionOptions{ProtocolVersion: v}
@@ -112,14 +112,14 @@ func callMCP(ctx context.Context, httpc *http.Client, s service, name string) er
 	if err != nil {
 		return err
 	}
-	fmt.Printf("  [mcp] %s tem %d tool(s), protocolo %s\n", name, len(tools.Tools), session.InitializeResult().ProtocolVersion)
-	if len(tools.Tools) > 0 && tools.Tools[0].Name == "somar" {
-		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "somar", Arguments: map[string]any{"a": 2, "b": 3}})
+	fmt.Printf("  [mcp] %s has %d tool(s), protocol %s\n", name, len(tools.Tools), session.InitializeResult().ProtocolVersion)
+	if len(tools.Tools) > 0 && tools.Tools[0].Name == "add" {
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "add", Arguments: map[string]any{"a": 2, "b": 3}})
 		if err != nil {
 			return err
 		}
 		b, _ := json.Marshal(res.StructuredContent)
-		fmt.Printf("  [mcp] %s somar(2, 3) = %s\n", name, b)
+		fmt.Printf("  [mcp] %s add(2, 3) = %s\n", name, b)
 	}
 	return nil
 }

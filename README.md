@@ -1,197 +1,199 @@
 # AI Gateway
 
-Gateway de serviços de IA. Agentes **A2A**, servidores **MCP** e **APIs REST** se registram com um tipo e um alias, e toda chamada entre eles passa pelo gateway. O gateway só deixa passar o que uma conexão criada no painel autoriza.
+A gateway for AI services. **A2A** agents, **MCP** servers and **REST APIs** register with a type and an alias, and every call between them goes through the gateway. The gateway only lets through what a connection created in the panel authorizes.
 
-- Backend em Go: proxy, registro, API de gestão.
-- Painel em React com React Flow, incluindo a visão por agente.
-- Postgres e docker-compose.
+- Go backend: proxy, registry, management API.
+- React panel with React Flow, including the per-agent view.
+- Postgres and docker compose.
 
-A proposta de arquitetura e as decisões do MVP estão no documento [Gateway de serviços de IA: proposta de arquitetura e MVP](https://claude.ai/artifact/Lr7C2pBFtmZare2A5kcean).
+The architecture proposal and the MVP decisions are in the document [AI services gateway: architecture proposal and MVP](https://claude.ai/artifact/Lr7C2pBFtmZare2A5kcean) (in Portuguese).
 
-## Como funciona
+## How it works
 
 ```
- agente A ──API key──▶ ┌──────────── gateway (Go) ────────────┐ ──▶ agente B (A2A)
- cliente externo ────▶ │ autenticação → conexão A→B ativa? → │ ──▶ servidor MCP
-                       │ proxy por tipo (A2A, MCP, REST)      │ ──▶ API REST
- painel React ───────▶ │ API de gestão · registro · log       │
-                       └──────────────── Postgres ────────────┘
+ agent A ───API key──▶ ┌──────────── gateway (Go) ─────────────┐ ──▶ agent B (A2A)
+ external client ────▶ │ auth → is connection A→B active? →    │ ──▶ MCP server
+                       │ proxy by type (A2A, MCP, REST)        │ ──▶ REST API
+ React panel ────────▶ │ management API · registry · call log   │
+                       └──────────────── Postgres ─────────────┘
 ```
 
-- **Serviço:** é tudo o que pode ser chamado. Tem tipo (`a2a`, `mcp` ou `rest`) e alias, e fica em `/s/{namespace}/{alias}/...`. O namespace é o handle do dono, por exemplo `/s/andre/faturamento/a2a`.
-- **Consumidor:** é quem chama. Pode ser um agente A2A registrado ou um cliente externo (app ou usuário), e cada um tem uma API key própria.
-- **Conexão:** é a permissão direcional "consumidor → serviço". Sem conexão ativa, o gateway responde 404, para não revelar que o serviço existe.
-- **Descoberta:** `GET /api/v1/discovery` devolve só os serviços com conexão ativa, com o resumo do descritor de cada um (skills do Agent Card, tools do MCP ou operações do OpenAPI).
-- **Identidade:** todo destino recebe `X-Gateway-Caller: namespace/alias` de quem chamou. Se o consumidor mandar esse header, o gateway descarta e reescreve.
+- **Service:** anything that can be called. It has a type (`a2a`, `mcp` or `rest`) and an alias, and lives at `/s/{namespace}/{alias}/...`. The namespace is the owner's handle, for example `/s/andre/billing/a2a`.
+- **Consumer:** whoever calls. It can be a registered A2A agent or an external client (app or user), and each one has its own API key.
+- **Connection:** the directional permission "consumer → service". Without an active connection the gateway returns 404, so it does not reveal that the service exists.
+- **Discovery:** `GET /api/v1/discovery` returns only the services with an active connection, with each one's descriptor summary (Agent Card skills, MCP tools or OpenAPI operations).
+- **Identity:** every target receives `X-Gateway-Caller: namespace/alias` of the caller. If the consumer sends that header, the gateway drops and rewrites it.
 
-### Protocolos
+### Protocols
 
-| Tipo | Descritor validado no registro | Endereço no gateway |
+| Type | Descriptor validated at registration | Address on the gateway |
 | --- | --- | --- |
-| `a2a` | Agent Card em `/.well-known/agent-card.json`, com interface JSONRPC v1.0 | `POST /s/{ns}/{alias}/a2a` e card virtual em `/s/{ns}/{alias}/.well-known/agent-card.json` |
-| `mcp` | `server/discover` ou `initialize`, mais `tools/list` (go-sdk oficial) | `/s/{ns}/{alias}/mcp` (Streamable HTTP, revisões 2026-07-28 e 2025-11-25) |
-| `rest` | OpenAPI 3.x obrigatório, em JSON ou YAML (`descriptor_url`) | `/s/{ns}/{alias}/rest/{path}` |
+| `a2a` | Agent Card at `/.well-known/agent-card.json`, with a JSONRPC v1.0 interface | `POST /s/{ns}/{alias}/a2a` and a virtual card at `/s/{ns}/{alias}/.well-known/agent-card.json` |
+| `mcp` | `server/discover` or `initialize`, plus `tools/list` (official go-sdk) | `/s/{ns}/{alias}/mcp` (Streamable HTTP, revisions 2026-07-28 and 2025-11-25) |
+| `rest` | OpenAPI 3.x required, in JSON or YAML (`descriptor_url`) | `/s/{ns}/{alias}/rest/{path}` |
 
-O proxy é transparente: ele não desserializa o tráfego, só lê o método JSON-RPC (ou os headers `Mcp-Method`/`Mcp-Name` do MCP 2026-07-28) para gravar no log. Por isso o streaming SSE e as sessões MCP (`Mcp-Session-Id`) passam intactos. O a2a-go v2 é usado para validar e reescrever os Agent Cards; o go-sdk MCP, para ler as tools no registro.
+The proxy is transparent: it does not deserialize traffic, it only reads the JSON-RPC method (or the `Mcp-Method`/`Mcp-Name` headers of MCP 2026-07-28) to write the call log. That is why SSE streaming and MCP sessions (`Mcp-Session-Id`) pass through intact. a2a-go v2 is used to validate and rewrite Agent Cards; the MCP go-sdk, to read tools at registration.
 
-## Subir tudo com Docker
+## Run everything with Docker
 
 ```bash
 docker compose up --build
 ```
 
-| O quê | Endereço |
+| What | Address |
 | --- | --- |
-| Painel | http://localhost:3000 (login `admin@example.com` / `admin12345`, namespace `andre`) |
+| Panel | http://localhost:3000 (login `admin@example.com` / `admin12345`, namespace `andre`) |
 | Gateway | http://localhost:8080 |
-| Exemplos (rede interna) | `echo-agent:9001` (A2A), `calc-mcp:9002/mcp` (MCP), `crm-api:9003` (REST) |
+| Examples (internal network) | `echo-agent:9001` (A2A), `calc-mcp:9002/mcp` (MCP), `crm-api:9003` (REST) |
 
-Para registrar os exemplos, criar conexões e chamar tudo pelo gateway, rode o teste de fumaça (precisa de `curl`, `jq` e Go):
+To register the examples, create connections and call everything through the gateway, run the smoke test (needs `curl`, `jq` and Go):
 
 ```bash
 GATEWAY_URL=http://localhost:3000 ./scripts/smoke.sh
 ```
 
-Depois abra o painel em **Serviços → andre/echo** para ver a visão por agente.
+Then open the panel at **Services → andre/echo** to see the per-agent view.
 
-## Desenvolvimento local
+## Local development
 
 ```bash
 # Postgres
-docker compose up -d postgres   # ou um Postgres local com usuário/banco "gateway"
+docker compose up -d postgres   # or a local Postgres with a "gateway" user/database
 
-# Gateway (as migrações rodam sozinhas na subida)
+# Gateway (migrations run on startup)
 cd backend
 GATEWAY_SECRET_KEY=dev-secret-key-123456 ALLOW_PRIVATE_NETWORKS=true \
 BOOTSTRAP_ADMIN_EMAIL=admin@example.com BOOTSTRAP_ADMIN_PASSWORD=admin12345 BOOTSTRAP_ADMIN_HANDLE=andre \
 go run ./cmd/gateway
 
-# Painel (proxy de /api e /s para localhost:8080)
+# Panel (proxies /api and /s to localhost:8080)
 cd frontend && npm install && npm run dev     # http://localhost:5173
 
-# Exemplos
+# Examples
 cd examples
 go run ./echo-agent   # :9001
 go run ./calc-mcp     # :9002/mcp
-CRM_KEY=segredo-crm go run ./crm-api   # :9003
+CRM_KEY=crm-secret go run ./crm-api   # :9003
 ```
 
-Testes: `go test ./...` em `backend/`, e `npm test` e `npm run build` em `frontend/`.
+Tests: `go test ./...` in `backend/`, and `npm test` and `npm run build` in `frontend/`.
 
-### Configuração do gateway
+### Gateway configuration
 
-| Variável | Padrão | Para quê |
+| Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://gateway:gateway@localhost:5432/gateway?sslmode=disable` | Postgres |
-| `GATEWAY_ADDR` | `:$PORT`, ou `:8080` | Endereço de escuta |
-| `GATEWAY_PUBLIC_URL` | `http://localhost:8080` | Base dos endereços `/s/...` e dos cards virtuais |
-| `GATEWAY_SECRET_KEY` | obrigatória (16+ caracteres) | Criptografa (AES-GCM) as credenciais que o gateway usa para chamar os serviços |
-| `ALLOW_PRIVATE_NETWORKS` | `false` | Libera destinos em rede privada ou loopback. Desligado, bloqueia SSRF. Ligue só em desenvolvimento |
-| `REFRESH_INTERVAL` | `5m` | Releitura dos descritores e health check |
-| `SESSION_TTL` | `12h` | Duração da sessão do painel |
-| `COOKIE_SECURE` | `false` | Use `true` atrás de HTTPS |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | vazio, vazio, `admin` | Admin criado na primeira subida, quando ainda não há usuários |
+| `GATEWAY_ADDR` | `:$PORT`, or `:8080` | Listen address |
+| `GATEWAY_PUBLIC_URL` | `http://localhost:8080` | Base for `/s/...` addresses and virtual cards |
+| `GATEWAY_SECRET_KEY` | required (16+ characters) | Encrypts (AES-GCM) the credentials the gateway uses to call services |
+| `ALLOW_PRIVATE_NETWORKS` | `false` | Allows private network or loopback targets. When off, it blocks SSRF. Turn it on only in development |
+| `REFRESH_INTERVAL` | `5m` | Descriptor re-read and health check |
+| `SESSION_TTL` | `12h` | Panel session lifetime |
+| `COOKIE_SECURE` | `false` | Use `true` behind HTTPS |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | empty, empty, `admin` | Admin created on first start, when there are no users yet |
 
-## Deploy no Railway
+## Deploying on Railway
 
-São três serviços num projeto do Railway: **Postgres**, **gateway** e **panel**. Só o painel
-fica público. O nginx dele repassa `/api` e `/s` para o gateway pela rede privada, então o
-painel, a API e o proxy dos serviços ficam no mesmo domínio.
+There are three services in one Railway project: **Postgres**, **gateway** and **panel**. Only the panel
+is public. Its nginx forwards `/api` and `/s` to the gateway over the private network, so the
+panel, the API and the service proxy share one domain.
 
-| Serviço | Root Directory | Config file | Domínio público |
+| Service | Root Directory | Config file | Public domain |
 |---|---|---|---|
-| gateway | `/backend` | `/backend/railway.json` | não |
-| panel | `/frontend` | `/frontend/railway.json` | sim |
+| gateway | `/backend` | `/backend/railway.json` | no |
+| panel | `/frontend` | `/frontend/railway.json` | yes |
 
-Variáveis do **gateway**:
+**gateway** variables:
 
-| Variável | Valor |
+| Variable | Value |
 |---|---|
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
 | `PORT` | `8080` |
-| `GATEWAY_SECRET_KEY` | `${{secret(48)}}` (não troque depois: ela decifra as credenciais salvas) |
+| `GATEWAY_SECRET_KEY` | `${{secret(48)}}` (do not change it later: it decrypts the stored credentials) |
 | `GATEWAY_PUBLIC_URL` | `https://${{panel.RAILWAY_PUBLIC_DOMAIN}}` |
 | `COOKIE_SECURE` | `true` |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | admin da primeira subida |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | first-start admin |
 
-Variáveis do **panel**:
+**panel** variables:
 
-| Variável | Valor |
+| Variable | Value |
 |---|---|
 | `GATEWAY_UPSTREAM` | `http://${{gateway.RAILWAY_PRIVATE_DOMAIN}}:8080` |
 
-`ALLOW_PRIVATE_NETWORKS` fica desligado: os serviços registrados precisam ter URL pública.
+`ALLOW_PRIVATE_NETWORKS` stays off: registered services need a public URL.
 
-## Registrar um serviço
+## Registering a service
 
-1. Um admin gera um token de registro no painel (**Tokens**) ou por `POST /api/v1/registration-tokens`.
-2. O serviço chama a rota de registro:
+1. An admin creates a registration token in the panel (**Tokens**) or with `POST /api/v1/registration-tokens`.
+2. The service calls the registration route:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/services/register -H 'Content-Type: application/json' -d '{
   "type": "a2a",
-  "alias": "faturamento",
-  "url": "https://faturamento.interno",
+  "alias": "billing",
+  "url": "https://billing.internal",
   "registration_token": "<token>"
 }'
 ```
 
-- **REST:** mande também `"descriptor_url": "https://.../openapi.yaml"`.
-- **Credencial de saída:** se o serviço exige uma credencial do gateway, mande `"outbound_auth": {"kind": "bearer" | "header", "header_name": "X-Key", "value": "..."}`. Ela é guardada criptografada.
-- **API key:** um agente A2A recebe na resposta a `api_key` para consumir outros serviços. Ela aparece uma vez só, e no painel dá para gerar outra.
-- **Status:** o serviço fica `pending` até um admin aprovar, a menos que o token seja de aprovação automática. Registrar de novo a mesma URL atualiza o serviço.
+- **REST:** also send `"descriptor_url": "https://.../openapi.yaml"`.
+- **Outbound credential:** if the service requires a credential from the gateway, send `"outbound_auth": {"kind": "bearer" | "header", "header_name": "X-Key", "value": "..."}`. It is stored encrypted.
+- **API key:** an A2A agent receives an `api_key` in the response to consume other services. It is shown only once, and a new one can be issued from the panel.
+- **Status:** the service stays `pending` until an admin approves it, unless the token auto-approves. Registering the same URL again updates the service.
 
-MCPs e APIs de terceiros, que não sabem se registrar, são cadastrados em **Serviços → Cadastrar serviço** no painel.
+Third-party MCP servers and APIs, which cannot register themselves, are added under **Services → Register service** in the panel.
 
-## Consumir pelo gateway
+## Consuming through the gateway
 
 ```bash
-# o que este agente pode chamar
+# what this agent can call
 curl -H "X-API-Key: $KEY" http://localhost:8080/api/v1/discovery
 
 # A2A (JSON-RPC v1.0)
 curl -H "X-API-Key: $KEY" -H 'A2A-Version: 1.0' -X POST http://localhost:8080/s/andre/echo/a2a -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{...}}'
 
 # REST
-curl -H "X-API-Key: $KEY" http://localhost:8080/s/andre/crm/rest/clientes
+curl -H "X-API-Key: $KEY" http://localhost:8080/s/andre/crm/rest/customers
 ```
 
-O `examples/gateway-client` mostra o mesmo fluxo com os SDKs oficiais: a2a-go lendo o card virtual e go-sdk MCP com Streamable HTTP. A key também é aceita como `Authorization: Bearer agw_...`.
+`examples/gateway-client` shows the same flow with the official SDKs: a2a-go reading the virtual card and the MCP go-sdk over Streamable HTTP. The key is also accepted as `Authorization: Bearer agw_...`.
 
-## API de gestão (painel)
+## Management API (panel)
 
-| Rota | Quem | O que faz |
+| Route | Who | What it does |
 | --- | --- | --- |
-| `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | todos | Sessão (cookie HttpOnly) |
-| `GET/POST /api/v1/services`, `GET/PATCH/DELETE /api/v1/services/{id}` | dono ou admin | Serviços; só admin aprova |
-| `POST /api/v1/services/{id}/refresh` | dono ou admin | Relê o descritor |
-| `POST /api/v1/services/{id}/credentials` | dono ou admin | Nova API key (`inbound_api_key`) ou credencial de saída |
-| `GET /api/v1/services/{id}/graph` | todos | Visão por agente: nós `center`, `outbound`, `available` e `inbound` |
-| `GET /api/v1/graph` | todos | Grafo geral |
-| `GET/POST /api/v1/clients`, `PATCH/DELETE /api/v1/clients/{id}`, `POST /api/v1/clients/{id}/credentials` | dono ou admin | Clientes externos |
-| `GET/POST /api/v1/connections`, `PATCH/DELETE /api/v1/connections/{id}` | dono do consumidor ou admin | Conexões |
-| `GET /api/v1/calls` | todos | Log de chamadas (`service_id`, `connection_id`, `protocol`, `limit`) |
-| `GET/POST /api/v1/registration-tokens`, `DELETE /api/v1/registration-tokens/{id}` | admin | Tokens de registro |
-| `GET/POST /api/v1/users` | admin | Usuários; o `handle` é o namespace |
+| `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | everyone | Session (HttpOnly cookie) |
+| `GET/POST /api/v1/services`, `GET/PATCH/DELETE /api/v1/services/{id}` | owner or admin | Services; only an admin approves |
+| `POST /api/v1/services/{id}/refresh` | owner or admin | Re-reads the descriptor |
+| `POST /api/v1/services/{id}/credentials` | owner or admin | New API key (`inbound_api_key`) or outbound credential |
+| `GET /api/v1/services/{id}/graph` | everyone | Per-agent view: `center`, `outbound`, `available` and `inbound` nodes |
+| `GET /api/v1/graph` | everyone | Global graph |
+| `GET/POST /api/v1/clients`, `PATCH/DELETE /api/v1/clients/{id}`, `POST /api/v1/clients/{id}/credentials` | owner or admin | External clients |
+| `GET/POST /api/v1/connections`, `PATCH/DELETE /api/v1/connections/{id}` | consumer owner or admin | Connections |
+| `GET /api/v1/calls` | everyone | Call log (`service_id`, `connection_id`, `protocol`, `limit`) |
+| `GET/POST /api/v1/registration-tokens`, `DELETE /api/v1/registration-tokens/{id}` | admin | Registration tokens |
+| `GET/POST /api/v1/users` | admin | Users; the `handle` is the namespace |
 
-## Estrutura
+Errors are returned as `{"code": "...", "message": "..."}`. `code` is stable and the panel translates it; `message` is an English description for logs and API clients.
+
+## Layout
 
 ```
 backend/
-  cmd/gateway/          main: config, migrações, admin inicial, servidor HTTP
-  internal/api/         API de gestão, registro, descoberta e grafos
-  internal/proxy/       proxy A2A, MCP e REST, card virtual e log de chamadas
-  internal/registry/    validação de descritores (Agent Card, MCP, OpenAPI) e refresh
-  internal/store/       Postgres (pgx) e migrações (goose)
-  internal/auth/        API keys, senhas, sessões e criptografia de credenciais
-  internal/netguard/    cliente HTTP que bloqueia redes privadas (SSRF)
-frontend/               painel React + Vite + TanStack Query + React Flow
-examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST) e gateway-client
-scripts/smoke.sh        teste ponta a ponta
+  cmd/gateway/          main: config, migrations, initial admin, HTTP server
+  internal/api/         management API, registration, discovery and graphs
+  internal/proxy/       A2A, MCP and REST proxy, virtual card and call log
+  internal/registry/    descriptor validation (Agent Card, MCP, OpenAPI) and refresh
+  internal/store/       Postgres (pgx) and migrations (goose)
+  internal/auth/        API keys, passwords, sessions and credential encryption
+  internal/netguard/    HTTP client that blocks private networks (SSRF)
+frontend/               React panel + Vite + TanStack Query + React Flow
+examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST) and gateway-client
+scripts/smoke.sh        end-to-end test
 ```
 
-## Fora do MVP (próximas fases)
+## Beyond the MVP (next phases)
 
-- **Fase 2:** regras por conexão (skills, tools e operações permitidas, rate limit, timeout), push notifications A2A via gateway, binding HTTP+JSON do A2A, gateway como servidor MCP de catálogo, métricas Prometheus.
-- **Fase 3:** OIDC no painel, OAuth2 ou mTLS para consumidores, OAuth do MCP no lado do serviço, verificação de cards assinados, gRPC, A2A 0.3 se algum agente precisar.
-- **Fase 4:** roteamento por skill, APIs REST expostas como tools MCP, times e multi-tenant.
+- **Phase 2:** per-connection rules (allowed skills, tools and operations, rate limit, timeout), A2A push notifications through the gateway, the A2A HTTP+JSON binding, the gateway as a catalog MCP server, Prometheus metrics.
+- **Phase 3:** OIDC for the panel, OAuth2 or mTLS for consumers, MCP OAuth on the service side, signed card verification, gRPC, A2A 0.3 if an agent needs it.
+- **Phase 4:** skill-based routing, REST APIs exposed as MCP tools, teams and multi-tenancy.

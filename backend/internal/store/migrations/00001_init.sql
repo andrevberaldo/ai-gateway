@@ -2,7 +2,7 @@
 CREATE TABLE users (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     email         text NOT NULL UNIQUE,
-    handle        text NOT NULL UNIQUE,          -- é o namespace do usuário
+    handle        text NOT NULL UNIQUE,          -- the user's namespace
     password_hash text NOT NULL,
     role          text NOT NULL CHECK (role IN ('admin', 'user')),
     created_at    timestamptz NOT NULL DEFAULT now()
@@ -28,7 +28,7 @@ CREATE TABLE registration_tokens (
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
--- Reserva de nomes: garante que (namespace, alias) é único entre serviços e clientes.
+-- Name reservation: keeps (namespace, alias) unique across services and clients.
 CREATE TABLE names (
     namespace  text NOT NULL,
     alias      text NOT NULL,
@@ -85,10 +85,10 @@ CREATE TABLE credentials (
     owner_kind  text NOT NULL CHECK (owner_kind IN ('service', 'client')),
     owner_id    uuid NOT NULL,
     kind        text NOT NULL CHECK (kind IN ('inbound_api_key', 'outbound_bearer', 'outbound_header')),
-    key_prefix  text,              -- inbound: parte pública da key, usada para busca
-    secret_hash text,              -- inbound: sha256 da key
-    secret_enc  bytea,             -- outbound: segredo criptografado (AES-GCM)
-    header_name text,              -- outbound_header: nome do header
+    key_prefix  text,              -- inbound: public part of the key, used for lookup
+    secret_hash text,              -- inbound: sha256 of the key
+    secret_enc  bytea,             -- outbound: encrypted secret (AES-GCM)
+    header_name text,              -- outbound_header: header name
     created_at  timestamptz NOT NULL DEFAULT now(),
     revoked_at  timestamptz
 );

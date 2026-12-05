@@ -1,4 +1,4 @@
-// Package httpx tem utilitários pequenos de JSON e erros HTTP.
+// Package httpx has small JSON and HTTP error helpers.
 package httpx
 
 import (
@@ -21,9 +21,9 @@ func NewError(status int, code, msg string) *Error {
 }
 
 var (
-	ErrUnauthorized = NewError(http.StatusUnauthorized, "unauthorized", "autenticação necessária")
-	ErrForbidden    = NewError(http.StatusForbidden, "forbidden", "sem permissão")
-	ErrNotFound     = NewError(http.StatusNotFound, "not_found", "não encontrado")
+	ErrUnauthorized = NewError(http.StatusUnauthorized, "unauthorized", "authentication required")
+	ErrForbidden    = NewError(http.StatusForbidden, "forbidden", "permission denied")
+	ErrNotFound     = NewError(http.StatusNotFound, "not_found", "not found")
 )
 
 func BadRequest(msg string) *Error { return NewError(http.StatusBadRequest, "bad_request", msg) }
@@ -37,27 +37,27 @@ func JSON(w http.ResponseWriter, status int, v any) {
 	}
 }
 
-// WriteError escreve um *Error ou um 500 genérico.
+// WriteError writes an *Error or a generic 500.
 func WriteError(w http.ResponseWriter, err error) {
 	var e *Error
 	if errors.As(err, &e) {
 		JSON(w, e.Status, e)
 		return
 	}
-	JSON(w, http.StatusInternalServerError, NewError(500, "internal", "erro interno"))
+	JSON(w, http.StatusInternalServerError, NewError(500, "internal", "internal error"))
 }
 
-// Decode lê JSON do corpo com limite de 1 MiB e recusa campos desconhecidos.
+// Decode reads a JSON body capped at 1 MiB and rejects unknown fields.
 func Decode(r *http.Request, v any) error {
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
-		return BadRequest("JSON inválido: " + err.Error())
+		return BadRequest("invalid JSON: " + err.Error())
 	}
 	return nil
 }
 
-// Handler adapta funções que devolvem erro.
+// Handler adapts functions that return an error.
 type Handler func(w http.ResponseWriter, r *http.Request) error
 
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
