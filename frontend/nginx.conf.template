@@ -3,12 +3,21 @@
 # GATEWAY_UPSTREAM environment variables. The defaults (80 and http://gateway:8080)
 # serve docker compose; on Railway, PORT comes from the platform and
 # GATEWAY_UPSTREAM points to the private network.
+#
+# The upstream goes through a variable so nginx resolves its name again (every
+# 10s) instead of once at startup. On Railway the gateway gets a new private IP
+# on each deploy; a name resolved only at startup left the panel hanging on
+# /api until it was restarted. NGINX_LOCAL_RESOLVERS is filled in by the nginx
+# image from /etc/resolv.conf (NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1).
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
 server {
     listen ${PORT};
     root /usr/share/nginx/html;
 
     location ~ ^/(api|s)/ {
-        proxy_pass ${GATEWAY_UPSTREAM};
+        set $gateway_upstream ${GATEWAY_UPSTREAM};
+        proxy_pass $gateway_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
