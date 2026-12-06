@@ -40,8 +40,20 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
-func Open(ctx context.Context, url string) (*Store, error) {
-	pool, err := pgxpool.New(ctx, url)
+// Open connects to Postgres. When schema is not empty, every connection uses
+// it as its search_path, so the gateway's tables (and goose's version table)
+// live in that schema instead of public. This lets several apps share one
+// database, each with its own schema and user. The schema is created if it
+// does not exist yet.
+func Open(ctx context.Context, url, schema string) (*Store, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, err
+	}
+	if schema != "" {
+		cfg.ConnConfig.RuntimeParams["search_path"] = pgx.Identifier{schema}.Sanitize()
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +61,29 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("connecting to Postgres: %w", err)
 	}
+	if schema != "" {
+		if err := ensureSchema(ctx, pool, schema); err != nil {
+			pool.Close()
+			return nil, err
+		}
+	}
 	return &Store{Queries: &Queries{db: pool}, pool: pool}, nil
+}
+
+// ensureSchema creates the schema when it is missing. It checks first, so a
+// user that owns an existing schema but cannot create schemas still starts.
+func ensureSchema(ctx context.Context, pool *pgxpool.Pool, schema string) error {
+	var exists bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)`, schema).Scan(&exists); err != nil {
+		return fmt.Errorf("checking schema %q: %w", schema, err)
+	}
+	if exists {
+		return nil
+	}
+	if _, err := pool.Exec(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
+		return fmt.Errorf("creating schema %q: %w", schema, err)
+	}
+	return nil
 }
 
 func (s *Store) Close() { s.pool.Close() }

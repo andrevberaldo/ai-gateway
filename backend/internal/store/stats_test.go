@@ -15,7 +15,7 @@ func openTestDB(t *testing.T) *Store {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	s, err := Open(ctx, url)
+	s, err := Open(ctx, url, os.Getenv("TEST_DATABASE_SCHEMA"))
 	if err != nil {
 		t.Fatal(err)
 	}

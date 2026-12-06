@@ -14,6 +14,7 @@ type Config struct {
 	Addr                 string        // GATEWAY_ADDR, e.g. ":8080"; defaults to ":$PORT" (Railway)
 	PublicURL            string        // GATEWAY_PUBLIC_URL, used in the virtual cards
 	DatabaseURL          string        // DATABASE_URL
+	DatabaseSchema       string        // DATABASE_SCHEMA: schema for the gateway's tables; empty uses the user's default (public)
 	SecretKey            [32]byte      // derived from GATEWAY_SECRET_KEY; encrypts outbound credentials
 	AllowPrivateNetworks bool          // ALLOW_PRIVATE_NETWORKS; true only in development
 	RefreshInterval      time.Duration // REFRESH_INTERVAL, e.g. "5m"
@@ -37,6 +38,7 @@ func Load() (Config, error) {
 		Addr:                   env("GATEWAY_ADDR", ":"+env("PORT", "8080")),
 		PublicURL:              strings.TrimRight(env("GATEWAY_PUBLIC_URL", "http://localhost:8080"), "/"),
 		DatabaseURL:            env("DATABASE_URL", "postgres://gateway:gateway@localhost:5432/gateway?sslmode=disable"),
+		DatabaseSchema:         os.Getenv("DATABASE_SCHEMA"),
 		AllowPrivateNetworks:   envBool("ALLOW_PRIVATE_NETWORKS", false),
 		CookieSecure:           envBool("COOKIE_SECURE", false),
 		BootstrapAdminEmail:    os.Getenv("BOOTSTRAP_ADMIN_EMAIL"),
