@@ -51,7 +51,7 @@ func run(log *slog.Logger, cfg config.Config) error {
 	metrics := obs.NewMetrics()
 	live := obs.NewLive()
 
-	db, err := store.Open(ctx, cfg.DatabaseURL)
+	db, err := store.Open(ctx, cfg.DatabaseURL, cfg.DatabaseSchema)
 	if err != nil {
 		return err
 	}

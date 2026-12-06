@@ -83,6 +83,7 @@ Tests: `go test ./...` in `backend/`, and `npm test` and `npm run build` in `fro
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://gateway:gateway@localhost:5432/gateway?sslmode=disable` | Postgres |
+| `DATABASE_SCHEMA` | empty (the user's default, usually `public`) | Schema for the gateway's tables, goose's version table included. Created on start if missing. Lets several apps share one database, each with its own schema and user |
 | `GATEWAY_ADDR` | `:$PORT`, or `:8080` | Listen address |
 | `GATEWAY_PUBLIC_URL` | `http://localhost:8080` | Base for `/s/...` addresses and virtual cards |
 | `GATEWAY_SECRET_KEY` | required (16+ characters) | Encrypts (AES-GCM) the credentials the gateway uses to call services |
@@ -176,12 +177,19 @@ panel, the API and the service proxy share one domain.
 
 | Variable | Value |
 |---|---|
-| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `DATABASE_URL` | `postgresql://ai_gateway:${{db-admin.AI_GATEWAY_DB_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/${{Postgres.PGDATABASE}}`: the app's own user, over the private network |
+| `DATABASE_SCHEMA` | `ai_gateway` |
 | `PORT` | `8080` |
 | `GATEWAY_SECRET_KEY` | `${{secret(48)}}` (do not change it later: it decrypts the stored credentials) |
 | `GATEWAY_PUBLIC_URL` | `https://${{panel.RAILWAY_PUBLIC_DOMAIN}}` |
 | `COOKIE_SECURE` | `true` |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_HANDLE` | first-start admin |
+
+The Postgres is shared with other apps in the same Railway project. Each app gets its own login
+role and its own schema, owned by that role, so apps cannot read or change each other's tables.
+The role and schema are created by a one-off `db-admin` service (image `postgres:18`) that runs
+`scripts/db-new-app.sql` with the admin URL and keeps each app's password in a variable. The
+Postgres service's own variables are left untouched, so the database stays Railway-supported.
 
 **panel** variables:
 
