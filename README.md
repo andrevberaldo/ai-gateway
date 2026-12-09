@@ -100,7 +100,7 @@ docker compose up --build
 | --- | --- |
 | Panel | http://localhost:3000 (login `admin@example.com` / `admin12345`, namespace `andre`) |
 | Gateway | http://localhost:8080 |
-| Examples (internal network) | `echo-agent:9001` (A2A), `calc-mcp:9002/mcp` (MCP), `crm-api:9003` (REST) |
+| Examples (internal network) | `echo-agent:9001` (A2A), `calc-mcp:9002/mcp` (MCP), `crm-api:9003` (REST), `house-tasks:9004` (A2A) |
 
 To register the examples, create connections and call everything through the gateway, run the smoke test (needs `curl`, `jq` and Go):
 
@@ -109,6 +109,17 @@ GATEWAY_URL=http://localhost:3000 ./scripts/smoke.sh
 ```
 
 Then open the panel at **Services → andre/echo** to see the per-agent view.
+
+### House-tasks mock agent
+
+`examples/house-tasks` is an A2A agent without an LLM that answers questions about 21 mock household chores (room, assignee, due date, recurrence and status, in `tasks.json`). It reads keywords in Portuguese or English, such as "atrasadas", "hoje", "amanhã", "semana", "urgente", a room ("cozinha", "banheiro") or a person ("Bia"), and combines them: "tarefas atrasadas da Bia na cozinha". It replies with a text summary and a data part with the matching tasks as JSON; "ajuda" lists what it understands. Due dates are stored as days from today, so there is always something overdue and something due today; `TODAY=YYYY-MM-DD` pins the date and `TZ` (default `America/Sao_Paulo`) sets the time zone.
+
+Registered with `mcp_export` on, it is also an MCP server at `/s/<namespace>/<alias>/mcp`, which Claude can use as a custom connector. To ask it one question through the gateway:
+
+```bash
+GATEWAY_URL=http://localhost:3000 GATEWAY_API_KEY=agw_... GATEWAY_ASK_ALIAS=tarefas \
+GATEWAY_ASK="o que é para hoje?" go run ./examples/gateway-client
+```
 
 ## Local development
 
@@ -130,9 +141,10 @@ cd examples
 go run ./echo-agent   # :9001
 go run ./calc-mcp     # :9002/mcp
 CRM_KEY=crm-secret go run ./crm-api   # :9003
+go run ./house-tasks  # :9004
 ```
 
-Tests: `go test ./...` in `backend/`, and `npm test` and `npm run build` in `frontend/`.
+Tests: `go test ./...` in `backend/` and `examples/`, and `npm test` and `npm run build` in `frontend/`.
 
 ### Gateway configuration
 
@@ -326,7 +338,7 @@ backend/
   internal/netguard/    HTTP client that blocks private networks (SSRF)
   internal/obs/         request and trace ids, request logs, Prometheus metrics, live rates
 frontend/               React panel + Vite + TanStack Query + React Flow
-examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST) and gateway-client
+examples/               echo-agent (A2A), calc-mcp (MCP), crm-api (REST), house-tasks (A2A) and gateway-client
 scripts/smoke.sh        end-to-end test
 ```
 

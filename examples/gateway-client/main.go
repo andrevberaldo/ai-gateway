@@ -2,6 +2,9 @@
 // it discovers the connected services and calls each one over its protocol.
 //
 //	GATEWAY_URL=http://localhost:8080 GATEWAY_API_KEY=agw_... go run ./gateway-client
+//
+// With GATEWAY_ASK_ALIAS and GATEWAY_ASK it only sends that message to that A2A
+// agent, over A2A and over its MCP facade (when it has one), and prints both replies.
 package main
 
 import (
@@ -55,6 +58,18 @@ func main() {
 	mustGetJSON(httpc, gateway+"/api/v1/discovery", &disc)
 	fmt.Printf("consumer %s/%s sees %d service(s)\n", disc.Consumer.Namespace, disc.Consumer.Alias, len(disc.Services))
 
+	if alias := os.Getenv("GATEWAY_ASK_ALIAS"); alias != "" {
+		for _, s := range disc.Services {
+			if s.Alias == alias && s.Type == "a2a" {
+				if err := ask(ctx, httpc, s, os.Getenv("GATEWAY_ASK")); err != nil {
+					log.Fatal(err)
+				}
+				return
+			}
+		}
+		log.Fatalf("A2A agent %q not found in discovery", alias)
+	}
+
 	failed := false
 	for _, s := range disc.Services {
 		name := s.Namespace + "/" + s.Alias
@@ -97,6 +112,57 @@ func callA2A(ctx context.Context, httpc *http.Client, s service, name string) er
 	}
 	b, _ := json.Marshal(res)
 	fmt.Printf("  [a2a] %s replied: %s\n", name, b)
+	return nil
+}
+
+// ask sends one message to an A2A agent and prints the full replies.
+func ask(ctx context.Context, httpc *http.Client, s service, msg string) error {
+	var card a2a.AgentCard
+	if err := getJSON(httpc, s.AgentCardURL, &card); err != nil {
+		return err
+	}
+	client, err := a2aclient.NewFromCard(ctx, &card, a2aclient.WithJSONRPCTransport(httpc))
+	if err != nil {
+		return err
+	}
+	res, err := client.SendMessage(ctx, &a2a.SendMessageRequest{
+		Message: a2a.NewMessage(a2a.MessageRoleUser, a2a.NewTextPart(msg)),
+	})
+	if err != nil {
+		return err
+	}
+	m, ok := res.(*a2a.Message)
+	if !ok {
+		return fmt.Errorf("expected a message, got %T", res)
+	}
+	fmt.Println("[a2a]")
+	for _, p := range m.Parts {
+		if t := p.Text(); t != "" {
+			fmt.Println(t)
+		} else if d := p.Data(); d != nil {
+			b, _ := json.Marshal(d)
+			fmt.Printf("[a2a data] %s\n", b)
+		}
+	}
+	if s.MCPURL == "" {
+		return nil
+	}
+	mc := mcp.NewClient(&mcp.Implementation{Name: "gateway-client", Version: "0.1.0"}, nil)
+	session, err := mc.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: s.MCPURL, HTTPClient: httpc, MaxRetries: -1}, nil)
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	out, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "send_message", Arguments: map[string]any{"message": msg}})
+	if err != nil {
+		return err
+	}
+	if out.IsError || len(out.Content) == 0 {
+		return fmt.Errorf("send_message failed: %+v", out.Content)
+	}
+	if text, _ := out.Content[0].(*mcp.TextContent); text != nil {
+		fmt.Printf("[a2a as mcp]\n%s\n", text.Text)
+	}
 	return nil
 }
 
