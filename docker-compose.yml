@@ -1,4 +1,4 @@
-# Starts the gateway, Postgres, the panel and the three example services.
+# Starts the gateway, Postgres, the panel and the four example services.
 #   docker compose up --build
 #   panel: http://localhost:3000  (admin@example.com / admin12345)
 #   gateway: http://localhost:8080
@@ -56,6 +56,13 @@ services:
     environment:
       ADDR: ":9003"
       CRM_KEY: crm-secret
+
+  house-tasks:
+    build: ./examples
+    command: ["house-tasks"]
+    environment:
+      ADDR: ":9004"
+      PUBLIC_URL: http://house-tasks:9004
 
 volumes:
   pgdata:

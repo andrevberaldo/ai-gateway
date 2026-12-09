@@ -1,0 +1,23 @@
+[
+  {"id": "t01", "title": "Lavar a louça do jantar", "room": "cozinha", "assignee": "Andre", "due_in_days": 0, "recurrence": "diaria", "status": "pendente"},
+  {"id": "t02", "title": "Limpar a geladeira", "room": "cozinha", "assignee": "Bia", "due_in_days": -3, "recurrence": "mensal", "status": "pendente"},
+  {"id": "t03", "title": "Trocar o filtro da torneira", "room": "cozinha", "assignee": "Andre", "due_in_days": 5, "recurrence": "nenhuma", "status": "pendente"},
+  {"id": "t04", "title": "Fazer a lista do mercado", "room": "cozinha", "assignee": "Theo", "due_in_days": 1, "recurrence": "semanal", "status": "em_andamento"},
+  {"id": "t05", "title": "Aspirar o tapete", "room": "sala", "assignee": "Theo", "due_in_days": -1, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t06", "title": "Tirar o pó da estante", "room": "sala", "assignee": "Bia", "due_in_days": 2, "recurrence": "quinzenal", "status": "pendente"},
+  {"id": "t07", "title": "Regar as plantas da sala", "room": "sala", "assignee": "Andre", "due_in_days": 0, "recurrence": "semanal", "status": "concluida"},
+  {"id": "t08", "title": "Trocar a roupa de cama", "room": "quarto", "assignee": "Bia", "due_in_days": 0, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t09", "title": "Organizar o guarda-roupa", "room": "quarto", "assignee": "Andre", "due_in_days": 10, "recurrence": "mensal", "status": "pendente"},
+  {"id": "t10", "title": "Arrumar os brinquedos", "room": "quarto", "assignee": "Theo", "due_in_days": 0, "recurrence": "diaria", "status": "em_andamento"},
+  {"id": "t11", "title": "Limpar o box do banheiro", "room": "banheiro", "assignee": "Andre", "due_in_days": -2, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t12", "title": "Repor papel higiênico", "room": "banheiro", "assignee": "Theo", "due_in_days": 1, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t13", "title": "Desentupir o ralo da pia", "room": "banheiro", "assignee": "Bia", "due_in_days": -5, "recurrence": "nenhuma", "status": "concluida"},
+  {"id": "t14", "title": "Lavar as toalhas", "room": "lavanderia", "assignee": "Bia", "due_in_days": 0, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t15", "title": "Passar as camisas", "room": "lavanderia", "assignee": "Andre", "due_in_days": 3, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t16", "title": "Limpar o filtro da máquina de lavar", "room": "lavanderia", "assignee": "Theo", "due_in_days": -7, "recurrence": "mensal", "status": "pendente"},
+  {"id": "t17", "title": "Cortar a grama", "room": "quintal", "assignee": "Andre", "due_in_days": 6, "recurrence": "quinzenal", "status": "pendente"},
+  {"id": "t18", "title": "Levar o lixo reciclável para fora", "room": "quintal", "assignee": "Theo", "due_in_days": 0, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t19", "title": "Organizar a mesa de trabalho", "room": "escritorio", "assignee": "Andre", "due_in_days": 2, "recurrence": "semanal", "status": "pendente"},
+  {"id": "t20", "title": "Pagar a conta de luz", "room": "escritorio", "assignee": "Bia", "due_in_days": -1, "recurrence": "mensal", "status": "concluida"},
+  {"id": "t21", "title": "Calibrar os pneus do carro", "room": "garagem", "assignee": "Andre", "due_in_days": 4, "recurrence": "mensal", "status": "pendente"}
+]

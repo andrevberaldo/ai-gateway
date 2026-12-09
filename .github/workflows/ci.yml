@@ -33,6 +33,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: {go-version-file: examples/go.mod, cache-dependency-path: examples/go.sum}
       - run: go vet ./...
+      - run: go test ./...
 
   frontend:
     runs-on: ubuntu-latest

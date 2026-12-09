@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# End-to-end smoke test: login, token, registration of the three examples,
+# End-to-end smoke test: login, token, registration of the four examples,
 # connections, discovery and calls through the gateway.
 #
 # Variables: GATEWAY_URL, ADMIN_EMAIL, ADMIN_PASSWORD and the example URLs
-# as the gateway sees them (ECHO_URL, CALC_URL, CRM_URL). GATEWAY_INTERNAL_URL
+# as the gateway sees them (ECHO_URL, CALC_URL, CRM_URL, TASKS_URL). GATEWAY_INTERNAL_URL
 # reaches the gateway without going through the panel, as a caller on the
 # private network would; it is used to check private services.
 set -euo pipefail
@@ -13,6 +13,7 @@ GW_INTERNAL=${GATEWAY_INTERNAL_URL:-http://localhost:8080}
 ECHO_URL=${ECHO_URL:-http://echo-agent:9001}
 CALC_URL=${CALC_URL:-http://calc-mcp:9002/mcp}
 CRM_URL=${CRM_URL:-http://crm-api:9003}
+TASKS_URL=${TASKS_URL:-http://house-tasks:9004}
 CRM_KEY=${CRM_KEY:-crm-secret}
 JAR=$(mktemp)
 trap 'rm -f "$JAR"' EXIT
@@ -41,12 +42,13 @@ ECHO_ID=$(jq -r .service.id <<<"$ECHO")
 ECHO_KEY=$(jq -r '.api_key // empty' <<<"$ECHO")
 CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"health_url\":\"/healthz\",\"public\":true,\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
 CRM_ID=$(register "{\"type\":\"rest\",\"alias\":\"crm\",\"url\":\"$CRM_URL\",\"descriptor_url\":\"$CRM_URL/openapi.yaml\",\"health_url\":\"/healthz\",\"public\":true,\"registration_token\":\"$TOKEN\",\"outbound_auth\":{\"kind\":\"header\",\"header_name\":\"X-CRM-Key\",\"value\":\"$CRM_KEY\"}}" | jq -r .service.id)
+TASKS_ID=$(register "{\"type\":\"a2a\",\"alias\":\"tarefas\",\"url\":\"$TASKS_URL\",\"health_url\":\"/healthz\",\"mcp_export\":true,\"public\":true,\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
 if [ -z "$ECHO_KEY" ]; then # already registered: issue a new key
   ECHO_KEY=$(api POST "/api/v1/services/$ECHO_ID/credentials" '{"kind":"inbound_api_key"}' | jq -r .api_key)
 fi
 
 echo "== waiting for the health checks to pass"
-for ID in "$ECHO_ID" "$CALC_ID" "$CRM_ID"; do
+for ID in "$ECHO_ID" "$CALC_ID" "$CRM_ID" "$TASKS_ID"; do
   for i in $(seq 1 30); do
     [ "$(api GET "/api/v1/services/$ID" | jq -r .service.health_status)" = available ] && break
     [ "$i" = 30 ] && { echo "service $ID did not become available"; api GET "/api/v1/services/$ID/health" | jq .; exit 1; }
@@ -75,11 +77,12 @@ NS=$(jq -r .service.namespace <<<"$ECHO")
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "$GW/s/$NS/crm/rest/customers" -H "X-API-Key: $ECHO_KEY")
 [ "$CODE" = 404 ] || { echo "expected 404 without a connection, got $CODE"; exit 1; }
 
-echo "== connections: echo -> calc, echo -> crm, test-app -> echo"
+echo "== connections: echo -> calc, echo -> crm, test-app -> echo, test-app -> tarefas"
 connect() { api POST /api/v1/connections "{\"consumer_kind\":\"$1\",\"consumer_id\":\"$2\",\"target_service_id\":\"$3\"}" >/dev/null 2>&1 || true; }
 connect service "$ECHO_ID" "$CALC_ID"
 connect service "$ECHO_ID" "$CRM_ID"
 connect client "$CLIENT_ID" "$ECHO_ID"
+connect client "$CLIENT_ID" "$TASKS_ID"
 
 echo "== the echo agent uses the gateway"
 GATEWAY_URL=$GW GATEWAY_API_KEY=$ECHO_KEY ${GATEWAY_CLIENT:-go run ./examples/gateway-client}
@@ -89,6 +92,14 @@ echo "$OUT"
 grep -q "echo for $NS/test-app" <<<"$OUT" || { echo "the agent did not receive the expected X-Gateway-Caller"; exit 1; }
 grep -q "\[a2a as mcp\] $NS/echo replied: echo for $NS/test-app: hello via MCP" <<<"$OUT" \
   || { echo "the MCP facade of the echo agent did not answer"; exit 1; }
+
+echo "== the house-tasks agent answers over A2A and over its MCP facade"
+OUT=$(GATEWAY_URL=$GW GATEWAY_API_KEY=$CLIENT_KEY GATEWAY_ASK_ALIAS=tarefas GATEWAY_ASK="O que está atrasado na cozinha?" \
+  ${GATEWAY_CLIENT:-go run ./examples/gateway-client})
+echo "$OUT"
+[ "$(grep -c '^Encontrei 1 tarefa (cômodo: cozinha, prazo: atrasadas' <<<"$OUT")" = 2 ] \
+  || { echo "the house-tasks agent did not find the overdue kitchen task over A2A and MCP"; exit 1; }
+grep -q '^\[a2a data\] .*"id":"t02"' <<<"$OUT" || { echo "the house-tasks agent did not return the JSON data part"; exit 1; }
 
 # Only when GATEWAY_URL is the panel (the internet edge) and GATEWAY_INTERNAL_URL
 # reaches the gateway directly, as in docker compose.
