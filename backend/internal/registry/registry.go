@@ -44,6 +44,9 @@ type RegisterInput struct {
 	// MCPExport (A2A only) also publishes the agent as an MCP server at
 	// /s/{ns}/{alias}/mcp. Left out, registering again keeps the current value.
 	MCPExport *bool `json:"mcp_export,omitempty"`
+	// Public exposes the service to the internet through the gateway. New
+	// services start private; left out, registering again keeps the current value.
+	Public *bool `json:"public,omitempty"`
 }
 
 type RegisterResult struct {
@@ -225,7 +228,7 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 		if svc.Alias != in.Alias {
 			return res, httpx.Conflict(fmt.Sprintf("this URL is already registered with alias %q", svc.Alias))
 		}
-		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL, in.HealthURL, in.MCPExport); err != nil {
+		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL, in.HealthURL, in.MCPExport, in.Public); err != nil {
 			return res, err
 		}
 	case errors.Is(err, store.ErrNotFound):
@@ -233,6 +236,7 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 			Namespace: owner.Handle, Alias: in.Alias, Type: in.Type, Name: name, Description: desc,
 			BaseURL: in.URL, DescriptorURL: in.DescriptorURL, OwnerUserID: owner.ID, Status: status,
 			HealthURL: in.HealthURL, MCPExport: in.MCPExport != nil && *in.MCPExport,
+			Public: in.Public != nil && *in.Public,
 		})
 		if errors.Is(err, store.ErrNameTaken) {
 			return res, httpx.Conflict(fmt.Sprintf("alias %q is already in use in namespace %q", in.Alias, owner.Handle))

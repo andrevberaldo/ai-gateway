@@ -33,6 +33,8 @@ export interface Service {
   health_changed_at: string | null;
   /** A2A only: the gateway also serves the agent as an MCP server. */
   mcp_export: boolean;
+  /** Reachable from the internet through the gateway. Private (false) services only answer the private network. */
+  public: boolean;
 }
 
 export interface HealthCheck {

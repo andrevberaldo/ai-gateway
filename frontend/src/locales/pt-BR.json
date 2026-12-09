@@ -109,7 +109,8 @@
       "type": "Tipo",
       "status": "Status",
       "lastSeen": "Visto em",
-      "health": "Saúde"
+      "health": "Saúde",
+      "visibility": "Visibilidade"
     },
     "form": {
       "type": "Tipo",
@@ -129,7 +130,9 @@
       "healthUrl": "Rota de saúde",
       "healthUrlHint": "Caminho como /healthz ou uma URL completa. Sem ela o serviço fica indisponível.",
       "mcpExport": "Exportar também como MCP",
-      "mcpExportHint": "O gateway publica o agente como servidor MCP em /s/{namespace}/{alias}/mcp, gerado do Agent Card, para clientes que só falam MCP (como o Claude). A rota A2A continua igual."
+      "mcpExportHint": "O gateway publica o agente como servidor MCP em /s/{namespace}/{alias}/mcp, gerado do Agent Card, para clientes que só falam MCP (como o Claude). A rota A2A continua igual.",
+      "public": "Público (exposto na internet)",
+      "publicHint": "Desligado, o serviço só atende quem está na rede privada (outros serviços do ambiente). Ligue para aceitar chamadas da internet pelo gateway. Dá para mudar depois."
     },
     "agentApiKey": "API key do agente",
     "empty": "Nenhum serviço ainda",
@@ -149,7 +152,8 @@
       "outboundCredential": "Credencial de saída",
       "description": "Descrição",
       "lastSeen": "Visto em",
-      "mcpExport": "Exportar como MCP"
+      "mcpExport": "Exportar como MCP",
+      "visibility": "Exposto na internet"
     },
     "configured": "configurada",
     "descriptorTitle": "Descritor ({{kind}}, versão {{version}})",
@@ -177,7 +181,9 @@
       "descriptor": "Descritor"
     },
     "mcpExportOn": "Ligado: clientes MCP falam com o agente neste endereço, e a rota A2A continua igual.",
-    "mcpExportOff": "Desligado: o agente só fala A2A."
+    "mcpExportOff": "Desligado: o agente só fala A2A.",
+    "publicOn": "Público: aceita chamadas da internet pelo gateway, com chave e conexão ativa.",
+    "publicOff": "Privado: só atende chamadas da rede privada. Da internet, o gateway responde 404."
   },
   "agentGraph": {
     "loading": "Carregando grafo...",
@@ -424,5 +430,9 @@
     "upstream_error": "Falha ao chamar o serviço",
     "service_unavailable_health": "O serviço está indisponível (checagem de saúde falhando)",
     "health_disabled": "As checagens de saúde não estão rodando"
+  },
+  "visibility": {
+    "public": "Público",
+    "private": "Privado"
   }
 }

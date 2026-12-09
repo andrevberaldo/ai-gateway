@@ -38,7 +38,7 @@ import { ServiceHealthCard } from "../components/ServiceHealthCard";
 import { ObservabilityDashboard } from "../observability/ObservabilityDashboard";
 import { ErrorText, SecretBox } from "../components/common";
 import { formatDateTime } from "../i18n/format";
-import { CopyField, HealthChip, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, type RowAction } from "../ui";
+import { CopyField, HealthChip, RelativeTime, RowActions, StatusChip, TypeChip, useDialogs, VisibilityChip, type RowAction } from "../ui";
 
 type TabKey = "overview" | "metrics" | "connections" | "descriptor";
 const TABS: TabKey[] = ["overview", "metrics", "connections", "descriptor"];
@@ -148,6 +148,7 @@ export function ServiceDetailPage() {
               {address}
             </Typography>
             <TypeChip type={s.type} />
+            <VisibilityChip isPublic={s.public} />
             <StatusChip status={s.status} />
             <HealthChip health={s} />
           </Stack>
@@ -183,6 +184,20 @@ export function ServiceDetailPage() {
               <Stack divider={<Divider flexItem />} spacing={1.5}>
                 <Prop label={t("serviceDetail.props.gatewayAddress")}>
                   <CopyField value={gateway_url} />
+                </Prop>
+                <Prop label={t("serviceDetail.props.visibility")}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Switch
+                      size="small"
+                      checked={s.public}
+                      disabled={!canManage || patch.isPending}
+                      onChange={(e) => patch.mutate({ public: e.target.checked })}
+                      slotProps={{ input: { "aria-label": t("serviceDetail.props.visibility") } }}
+                    />
+                    <Typography variant="body2" color="text.secondary">
+                      {s.public ? t("serviceDetail.publicOn") : t("serviceDetail.publicOff")}
+                    </Typography>
+                  </Stack>
                 </Prop>
                 {s.type === "a2a" && (
                   <Prop label={t("serviceDetail.props.mcpExport")}>

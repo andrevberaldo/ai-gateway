@@ -99,6 +99,10 @@ type Service struct {
 
 	// MCPExport publishes an A2A agent as an MCP server too, at /s/{ns}/{alias}/mcp.
 	MCPExport bool `db:"mcp_export" json:"mcp_export"`
+
+	// Public services take traffic from the internet. Private ones (the default)
+	// only answer callers on the private network; see proxy.FromInternet.
+	Public bool `db:"public" json:"public"`
 }
 
 const (

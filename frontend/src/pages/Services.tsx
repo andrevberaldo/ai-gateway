@@ -16,6 +16,7 @@ import {
   ResponsiveSheet,
   StatusChip,
   TypeChip,
+  VisibilityChip,
 } from "../ui";
 
 type TypeFilter = "" | ServiceType;
@@ -76,6 +77,11 @@ export function ServicesPage() {
           { key: "status", header: t("services.columns.status"), render: (s) => <StatusChip status={s.status} /> },
           { key: "health", header: t("services.columns.health"), render: (s) => <HealthChip health={s} /> },
           {
+            key: "visibility",
+            header: t("services.columns.visibility"),
+            render: (s) => <VisibilityChip isPublic={s.public} />,
+          },
+          {
             key: "lastSeen",
             header: t("services.columns.lastSeen"),
             render: (s) => (s.last_seen_at ? <RelativeTime iso={s.last_seen_at} /> : t("common.empty")),
@@ -89,6 +95,7 @@ export function ServicesPage() {
             <>
               <TypeChip type={s.type} />
               <HealthChip health={s} />
+              <VisibilityChip isPublic={s.public} />
               {s.last_seen_at && <RelativeTime iso={s.last_seen_at} />}
             </>
           ),
@@ -131,6 +138,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
     header_name: "",
     value: "",
     mcp_export: false,
+    public: false, // new services start private
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
@@ -143,6 +151,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
         descriptor_url: form.type === "rest" ? form.descriptor_url : undefined,
         health_url: form.health_url.trim() || undefined,
         mcp_export: form.type === "a2a" ? form.mcp_export : undefined,
+        public: form.public,
         outbound_auth: form.authKind
           ? { kind: form.authKind, header_name: form.header_name || undefined, value: form.value }
           : undefined,
@@ -204,6 +213,15 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
           </Typography>
         </Stack>
       )}
+      <Stack spacing={0.25}>
+        <FormControlLabel
+          control={<Switch checked={form.public} onChange={(e) => setForm({ ...form, public: e.target.checked })} />}
+          label={t("services.form.public")}
+        />
+        <Typography variant="body2" color="text.secondary">
+          {t("services.form.publicHint")}
+        </Typography>
+      </Stack>
       <TextField
         label={t("services.form.healthUrl")}
         value={form.health_url}

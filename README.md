@@ -22,6 +22,7 @@ The architecture proposal and the MVP decisions are in the document [AI services
 - **Consumer:** whoever calls. It can be a registered A2A agent or an external client (app or user), and each one has its own API key.
 - **Connection:** the directional permission "consumer → service". Without an active connection the gateway returns 404, so it does not reveal that the service exists.
 - **Discovery:** `GET /api/v1/discovery` returns only the services with an active connection, with each one's descriptor summary (Agent Card skills, MCP tools or OpenAPI operations).
+- **Visibility:** a service is **private** (the default) or **public**. Only public services take calls from the internet; private ones answer only callers on the private network. See [Public and private services](#public-and-private-services).
 - **Identity:** every target receives `X-Gateway-Caller: namespace/alias` of the caller. If the consumer sends that header, the gateway drops and rewrites it.
 
 ### Protocols
@@ -56,11 +57,38 @@ returns the facade's address in `mcp_url`.
 
 #### Use an agent from Claude
 
-1. Register the agent with `mcp_export` on and a health route, at a public HTTPS address.
+1. Register the agent with `mcp_export` on, `public` on and a health route, at a public HTTPS address.
 2. In **Clients**, create a client (for example `claude`) and copy its API key.
 3. In **Connections**, connect `claude → {ns}/{alias}`.
 4. In Claude, add a custom connector with the URL `https://<gateway>/s/{ns}/{alias}/mcp` and the request header
    `Authorization: Bearer agw_...`.
+
+### Public and private services
+
+Every service starts **private**. A private service only answers callers on the private network, such as other
+services in the same Railway project or docker compose network. Calls to it that come from the internet get the
+same `404` as a service that does not exist, so its existence is not revealed, and discovery from the internet
+leaves it out. The owner still sees each refused call in the call log, with the error
+`blocked: private service called from the internet`, and `gateway_proxy_denied_total{reason="service_private"}`
+counts them.
+
+Mark a service as public when registering (`"public": true` in `POST /api/v1/services/register` or
+`POST /api/v1/services`), in the panel (**Register service → Public**, or **Services → service → Exposed to the
+internet**) or with `PATCH /api/v1/services/{id}` and `{"public": true}`. Registering again without the field
+keeps the current value. Public or private, every call still needs an API key and an active connection.
+
+How the gateway tells the internet from the private network: the gateway itself has no public domain; the panel's
+nginx is its only entry from the internet, and it stamps every request it forwards with `X-Gateway-Edge: public`.
+A request counts as internal only when it has no `X-Gateway-Edge`, no `X-Forwarded-For`, `Forwarded` or
+`X-Real-IP`, and comes from a private or loopback address. Anything else is treated as the internet.
+
+So an agent that must call a private service talks to the gateway over the private network
+(on Railway, `http://<gateway service>.railway.internal:<port>`) instead of the public URL. Do not give the gateway
+service a public domain of its own: requests through it would carry `X-Forwarded-For` and count as internet traffic
+anyway, but the panel is meant to stay the only entry.
+
+Services that existed before this option became private when the migration ran. Mark the ones that must stay on
+the internet as public.
 
 ## Run everything with Docker
 
