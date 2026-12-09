@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { api, type Service, type ServiceType } from "../api";
 import { ErrorText, SecretBox } from "../components/common";
@@ -130,6 +130,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
     authKind: "",
     header_name: "",
     value: "",
+    mcp_export: false,
   });
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
@@ -141,6 +142,7 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
         url: form.url,
         descriptor_url: form.type === "rest" ? form.descriptor_url : undefined,
         health_url: form.health_url.trim() || undefined,
+        mcp_export: form.type === "a2a" ? form.mcp_export : undefined,
         outbound_auth: form.authKind
           ? { kind: form.authKind, header_name: form.header_name || undefined, value: form.value }
           : undefined,
@@ -190,6 +192,17 @@ function RegisterForm({ onDone }: { onDone: (apiKey?: string) => void }) {
           type="url"
           required
         />
+      )}
+      {form.type === "a2a" && (
+        <Stack spacing={0.25}>
+          <FormControlLabel
+            control={<Switch checked={form.mcp_export} onChange={(e) => setForm({ ...form, mcp_export: e.target.checked })} />}
+            label={t("services.form.mcpExport")}
+          />
+          <Typography variant="body2" color="text.secondary">
+            {t("services.form.mcpExportHint")}
+          </Typography>
+        </Stack>
       )}
       <TextField
         label={t("services.form.healthUrl")}

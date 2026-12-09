@@ -5,7 +5,8 @@
 //
 //	GET  .well-known/agent-card.json  the agent's virtual card (a2a type)
 //	POST a2a                          A2A JSON-RPC v1.0, including SSE streaming
-//	*    mcp                          MCP Streamable HTTP (2026-07-28 and 2025-11-25)
+//	*    mcp                          MCP Streamable HTTP (2026-07-28 and 2025-11-25); for an
+//	                                  a2a agent with mcp_export, the MCP facade (bridge.go)
 //	*    rest/{path...}               reverse proxy to the REST API
 //
 // The proxy is transparent: it does not deserialize traffic, it only reads the
@@ -123,7 +124,8 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 	if err != nil {
 		return consumer, svc, "", err
 	}
-	if svc.Type != want {
+	// An A2A agent that exports MCP also answers on the MCP route (the facade).
+	if svc.Type != want && !(want == store.TypeMCP && svc.ExportsMCP()) {
 		return consumer, svc, "", httpx.NewError(http.StatusNotFound, "wrong_protocol",
 			"this service is of type "+string(svc.Type))
 	}
@@ -248,6 +250,9 @@ func (p *Proxy) mcp(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if svc.Type == store.TypeA2A {
+		return p.mcpBridge(w, r, consumer, svc, connID)
+	}
 	up, err := url.Parse(svc.BaseURL)
 	if err != nil {
 		return err
@@ -289,6 +294,47 @@ func (p *Proxy) rest(w http.ResponseWriter, r *http.Request) error {
 func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.Consumer, svc store.Service,
 	connID string, upstream *url.URL, protocol, method, taskID string) {
 
+	p.track(w, r, consumer, svc, connID, protocol, method, func(w http.ResponseWriter, r *http.Request) (string, error) {
+		cred, credErr := p.Store.GetOutboundCredential(r.Context(), svc.ID)
+		if credErr != nil && !errors.Is(credErr, store.ErrNotFound) {
+			httpx.WriteError(w, credErr)
+			return taskID, nil
+		}
+		var upstreamErr error
+		rp := &httputil.ReverseProxy{
+			Transport:     p.Transport,
+			FlushInterval: -1, // forward SSE events immediately
+			Rewrite: func(pr *httputil.ProxyRequest) {
+				pr.Out.URL = &url.URL{
+					Scheme: upstream.Scheme, Host: upstream.Host, Path: upstream.Path,
+					RawQuery: joinQuery(upstream.RawQuery, pr.In.URL.RawQuery),
+				}
+				pr.Out.Host = upstream.Host
+				// The consumer's credential never reaches the upstream.
+				pr.Out.Header.Del("Authorization")
+				pr.Out.Header.Del(APIKeyHeader)
+				pr.Out.Header.Del("Cookie")
+				pr.Out.Header.Set(CallerHeader, consumer.Ref())
+				if credErr == nil {
+					p.applyCredential(pr.Out, cred)
+				}
+			},
+			ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+				upstreamErr = err
+				httpx.JSON(w, http.StatusBadGateway, httpx.NewError(http.StatusBadGateway, "upstream_error", "failed to call the service"))
+			},
+		}
+		rp.ServeHTTP(w, r)
+		return taskID, upstreamErr
+	})
+}
+
+// track runs serve, which answers the consumer, and records the call: metrics,
+// live counters, the structured log line and the call log. serve returns the
+// task id for the log and the error of the call to the service, if any.
+func (p *Proxy) track(w http.ResponseWriter, r *http.Request, consumer store.Consumer, svc store.Service,
+	connID, protocol, method string, serve func(http.ResponseWriter, *http.Request) (string, error)) {
+
 	start := time.Now()
 	svcRef := svc.Namespace + "/" + svc.Alias
 	liveKeys := obs.Keys(svc.ID, connID)
@@ -297,44 +343,12 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, consumer store.C
 	info := obs.FromContext(r.Context())
 	log := obs.Logger(r.Context(), p.Log)
 
-	cred, credErr := p.Store.GetOutboundCredential(r.Context(), svc.ID)
-	if credErr != nil && !errors.Is(credErr, store.ErrNotFound) {
-		p.Metrics.ProxyDone(obs.ProxyCall{Service: svcRef, Protocol: protocol, Consumer: consumer.Ref(),
-			Status: http.StatusInternalServerError, Duration: time.Since(start)})
-		p.Live.Done(liveKeys, true)
-		httpx.WriteError(w, credErr)
-		return
-	}
-	var upstreamErr error
-	rp := &httputil.ReverseProxy{
-		Transport:     p.Transport,
-		FlushInterval: -1, // forward SSE events immediately
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.Out.URL = &url.URL{
-				Scheme: upstream.Scheme, Host: upstream.Host, Path: upstream.Path,
-				RawQuery: joinQuery(upstream.RawQuery, pr.In.URL.RawQuery),
-			}
-			pr.Out.Host = upstream.Host
-			// The consumer's credential never reaches the upstream.
-			pr.Out.Header.Del("Authorization")
-			pr.Out.Header.Del(APIKeyHeader)
-			pr.Out.Header.Del("Cookie")
-			pr.Out.Header.Set(CallerHeader, consumer.Ref())
-			if credErr == nil {
-				p.applyCredential(pr.Out, cred)
-			}
-		},
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
-			upstreamErr = err
-			httpx.JSON(w, http.StatusBadGateway, httpx.NewError(http.StatusBadGateway, "upstream_error", "failed to call the service"))
-		},
-	}
 	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	body := &countingReader{r: r.Body}
 	if r.Body != nil && r.Body != http.NoBody {
 		r.Body = body
 	}
-	rp.ServeHTTP(rec, r)
+	taskID, upstreamErr := serve(rec, r)
 
 	elapsed := time.Since(start)
 	ttfb := elapsed

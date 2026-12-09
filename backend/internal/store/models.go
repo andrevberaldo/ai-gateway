@@ -96,6 +96,9 @@ type Service struct {
 	HealthFailures  int        `db:"health_failures" json:"health_failures"`
 	HealthCheckedAt *time.Time `db:"health_checked_at" json:"health_checked_at"`
 	HealthChangedAt *time.Time `db:"health_changed_at" json:"health_changed_at"`
+
+	// MCPExport publishes an A2A agent as an MCP server too, at /s/{ns}/{alias}/mcp.
+	MCPExport bool `db:"mcp_export" json:"mcp_export"`
 }
 
 const (
@@ -105,6 +108,9 @@ const (
 
 // Available reports whether the last health checks passed.
 func (s *Service) Available() bool { return s.HealthStatus == HealthAvailable }
+
+// ExportsMCP reports whether the gateway serves an MCP facade for this A2A agent.
+func (s *Service) ExportsMCP() bool { return s.Type == TypeA2A && s.MCPExport }
 
 // Reachable reports whether the service accepts traffic through the proxy
 // (lifecycle only; the proxy also requires Available).

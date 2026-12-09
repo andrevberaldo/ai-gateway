@@ -13,7 +13,7 @@ import (
 const userCols = `id, email, handle, password_hash, role, created_at`
 const serviceCols = `id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id,
 	status, current_descriptor_id, last_seen_at, last_error, created_at, updated_at, health_url, health_status,
-	health_error, health_failures, health_checked_at, health_changed_at`
+	health_error, health_failures, health_checked_at, health_changed_at, mcp_export`
 const clientCols = `id, namespace, alias, name, kind, owner_user_id, status, created_at`
 const tokenCols = `id, token_hash, description, owner_user_id, allowed_types, auto_approve, single_use,
 	expires_at, used_at, revoked_at, created_at`
@@ -168,6 +168,7 @@ type NewService struct {
 	OwnerUserID      string
 	Status           string
 	HealthURL        string
+	MCPExport        bool
 }
 
 func (q *Queries) CreateService(ctx context.Context, s NewService) (Service, error) {
@@ -176,9 +177,10 @@ func (q *Queries) CreateService(ctx context.Context, s NewService) (Service, err
 		return Service{}, err
 	}
 	svc, err := one[Service](q.db.Query(ctx, `INSERT INTO services
-		(id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id, status, last_seen_at, health_url)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), $11) RETURNING `+serviceCols,
-		id, s.Namespace, s.Alias, s.Type, s.Name, s.Description, s.BaseURL, s.DescriptorURL, s.OwnerUserID, s.Status, s.HealthURL))
+		(id, namespace, alias, type, name, description, base_url, descriptor_url, owner_user_id, status, last_seen_at, health_url, mcp_export)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), $11, $12) RETURNING `+serviceCols,
+		id, s.Namespace, s.Alias, s.Type, s.Name, s.Description, s.BaseURL, s.DescriptorURL, s.OwnerUserID, s.Status, s.HealthURL,
+		s.MCPExport))
 	if uniqueViolation(err) {
 		return svc, ErrConflict
 	}
@@ -210,12 +212,14 @@ func (q *Queries) ListServices(ctx context.Context, f ServiceFilter) ([]Service,
 }
 
 // UpdateServiceRegistration updates a service that registered again.
-// An empty healthURL keeps the one already configured.
-func (q *Queries) UpdateServiceRegistration(ctx context.Context, id, name, description, descriptorURL, healthURL string) error {
+// An empty healthURL keeps the one already configured, and so does a nil mcpExport.
+func (q *Queries) UpdateServiceRegistration(ctx context.Context, id, name, description, descriptorURL, healthURL string,
+	mcpExport *bool) error {
 	_, err := q.db.Exec(ctx, `UPDATE services SET name = $2, description = $3, descriptor_url = $4,
 		last_seen_at = now(), last_error = '', updated_at = now(),
-		health_url = CASE WHEN $5 = '' THEN health_url ELSE $5 END
-		WHERE id = $1`, id, name, description, descriptorURL, healthURL)
+		health_url = CASE WHEN $5 = '' THEN health_url ELSE $5 END,
+		mcp_export = coalesce($6, mcp_export)
+		WHERE id = $1`, id, name, description, descriptorURL, healthURL, mcpExport)
 	return err
 }
 
@@ -224,6 +228,7 @@ type ServicePatch struct {
 	Alias     *string
 	Status    *string
 	HealthURL *string
+	MCPExport *bool
 }
 
 func (q *Queries) PatchService(ctx context.Context, svc Service, p ServicePatch) (Service, error) {
@@ -242,8 +247,12 @@ func (q *Queries) PatchService(ctx context.Context, svc Service, p ServicePatch)
 	if p.HealthURL != nil {
 		svc.HealthURL = *p.HealthURL
 	}
+	if p.MCPExport != nil {
+		svc.MCPExport = *p.MCPExport
+	}
 	return one[Service](q.db.Query(ctx, `UPDATE services SET alias = $2, name = $3, status = $4, health_url = $5,
-		updated_at = now() WHERE id = $1 RETURNING `+serviceCols, svc.ID, svc.Alias, svc.Name, svc.Status, svc.HealthURL))
+		mcp_export = $6, updated_at = now() WHERE id = $1 RETURNING `+serviceCols,
+		svc.ID, svc.Alias, svc.Name, svc.Status, svc.HealthURL, svc.MCPExport))
 }
 
 func (q *Queries) DeleteService(ctx context.Context, svc Service) error {
@@ -464,7 +473,7 @@ func (q *Queries) ListReachable(ctx context.Context, kind, consumerID, typ strin
 	return many[ReachableService](q.db.Query(ctx, `SELECT s.id, s.namespace, s.alias, s.type, s.name, s.description,
 			s.base_url, s.descriptor_url, s.owner_user_id, s.status, s.current_descriptor_id, s.last_seen_at,
 			s.last_error, s.created_at, s.updated_at, s.health_url, s.health_status, s.health_error, s.health_failures,
-			s.health_checked_at, s.health_changed_at, c.id AS connection_id, coalesce(d.summary, '{}'::jsonb) AS summary
+			s.health_checked_at, s.health_changed_at, s.mcp_export, c.id AS connection_id, coalesce(d.summary, '{}'::jsonb) AS summary
 		FROM connections c
 		JOIN services s ON s.id = c.target_service_id
 		LEFT JOIN service_descriptors d ON d.id = s.current_descriptor_id

@@ -44,6 +44,7 @@ type discoveryItem struct {
 	Health      string            `json:"health"` // available | unavailable; only available services take calls
 	URL         string            `json:"url"`
 	CardURL     string            `json:"agent_card_url,omitempty"`
+	MCPURL      string            `json:"mcp_url,omitempty"` // MCP facade of an A2A agent with mcp_export
 	Summary     json.RawMessage   `json:"summary"`
 }
 
@@ -71,6 +72,7 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 		}
 		if s.Type == store.TypeA2A {
 			it.CardURL = a.Registry.PublicURL + "/s/" + s.Namespace + "/" + s.Alias + "/.well-known/agent-card.json"
+			it.MCPURL = a.Registry.MCPURL(s.Service)
 		}
 		out = append(out, it)
 	}
@@ -178,6 +180,7 @@ func (a *API) getService(w http.ResponseWriter, r *http.Request, _ *store.User) 
 	httpx.JSON(w, http.StatusOK, map[string]any{
 		"service":             svc,
 		"gateway_url":         a.Registry.GatewayURL(svc),
+		"mcp_url":             a.Registry.MCPURL(svc),
 		"descriptor":          desc,
 		"history":             history,
 		"has_outbound_auth":   outErr == nil,
@@ -201,9 +204,13 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 		Alias     *string `json:"alias"`
 		Status    *string `json:"status"`
 		HealthURL *string `json:"health_url"`
+		MCPExport *bool   `json:"mcp_export"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
+	}
+	if in.MCPExport != nil && *in.MCPExport && svc.Type != store.TypeA2A {
+		return httpx.BadRequest("mcp_export is only available for a2a services")
 	}
 	if in.HealthURL != nil {
 		h, err := registry.NormalizeHealthURL(*in.HealthURL)
@@ -227,7 +234,7 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 	var out store.Service
 	err = a.Store.InTx(r.Context(), func(q *store.Queries) error {
 		out, err = q.PatchService(r.Context(), svc, store.ServicePatch{Name: in.Name, Alias: in.Alias, Status: in.Status,
-			HealthURL: in.HealthURL})
+			HealthURL: in.HealthURL, MCPExport: in.MCPExport})
 		return err
 	})
 	if err != nil {

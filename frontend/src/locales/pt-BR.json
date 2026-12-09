@@ -127,7 +127,9 @@
       "validating": "Validando descritor...",
       "submit": "Cadastrar",
       "healthUrl": "Rota de saúde",
-      "healthUrlHint": "Caminho como /healthz ou uma URL completa. Sem ela o serviço fica indisponível."
+      "healthUrlHint": "Caminho como /healthz ou uma URL completa. Sem ela o serviço fica indisponível.",
+      "mcpExport": "Exportar também como MCP",
+      "mcpExportHint": "O gateway publica o agente como servidor MCP em /s/{namespace}/{alias}/mcp, gerado do Agent Card, para clientes que só falam MCP (como o Claude). A rota A2A continua igual."
     },
     "agentApiKey": "API key do agente",
     "empty": "Nenhum serviço ainda",
@@ -146,7 +148,8 @@
       "realUrl": "URL real",
       "outboundCredential": "Credencial de saída",
       "description": "Descrição",
-      "lastSeen": "Visto em"
+      "lastSeen": "Visto em",
+      "mcpExport": "Exportar como MCP"
     },
     "configured": "configurada",
     "descriptorTitle": "Descritor ({{kind}}, versão {{version}})",
@@ -172,7 +175,9 @@
       "metrics": "Métricas",
       "connections": "Conexões",
       "descriptor": "Descritor"
-    }
+    },
+    "mcpExportOn": "Ligado: clientes MCP falam com o agente neste endereço, e a rota A2A continua igual.",
+    "mcpExportOff": "Desligado: o agente só fala A2A."
   },
   "agentGraph": {
     "loading": "Carregando grafo...",
