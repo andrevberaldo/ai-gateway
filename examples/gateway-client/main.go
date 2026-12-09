@@ -35,6 +35,7 @@ type service struct {
 	Type         string          `json:"type"`
 	URL          string          `json:"url"`
 	AgentCardURL string          `json:"agent_card_url"`
+	MCPURL       string          `json:"mcp_url"` // MCP facade of an A2A agent with mcp_export
 	Summary      json.RawMessage `json:"summary"`
 }
 
@@ -61,6 +62,9 @@ func main() {
 		switch s.Type {
 		case "a2a":
 			err = callA2A(ctx, httpc, s, name)
+			if err == nil && s.MCPURL != "" {
+				err = callMCPFacade(ctx, httpc, s, name)
+			}
 		case "mcp":
 			err = callMCP(ctx, httpc, s, name)
 		case "rest":
@@ -121,6 +125,30 @@ func callMCP(ctx context.Context, httpc *http.Client, s service, name string) er
 		b, _ := json.Marshal(res.StructuredContent)
 		fmt.Printf("  [mcp] %s add(2, 3) = %s\n", name, b)
 	}
+	return nil
+}
+
+// callMCPFacade talks to an A2A agent through the MCP server the gateway
+// generates for it, as an MCP-only client (such as Claude) would.
+func callMCPFacade(ctx context.Context, httpc *http.Client, s service, name string) error {
+	client := mcp.NewClient(&mcp.Implementation{Name: "gateway-client", Version: "0.1.0"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: s.MCPURL, HTTPClient: httpc, MaxRetries: -1}, nil)
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "send_message", Arguments: map[string]any{"message": "hello via MCP"}})
+	if err != nil {
+		return err
+	}
+	if res.IsError || len(res.Content) == 0 {
+		return fmt.Errorf("send_message failed: %+v", res.Content)
+	}
+	text, _ := res.Content[0].(*mcp.TextContent)
+	if text == nil {
+		return fmt.Errorf("send_message returned no text")
+	}
+	fmt.Printf("  [a2a as mcp] %s replied: %s\n", name, strings.SplitN(text.Text, "\n", 2)[0])
 	return nil
 }
 

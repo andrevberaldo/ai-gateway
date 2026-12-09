@@ -28,11 +28,39 @@ The architecture proposal and the MVP decisions are in the document [AI services
 
 | Type | Descriptor validated at registration | Address on the gateway |
 | --- | --- | --- |
-| `a2a` | Agent Card at `/.well-known/agent-card.json`, with a JSONRPC v1.0 interface | `POST /s/{ns}/{alias}/a2a` and a virtual card at `/s/{ns}/{alias}/.well-known/agent-card.json` |
+| `a2a` | Agent Card at `/.well-known/agent-card.json`, with a JSONRPC v1.0 interface | `POST /s/{ns}/{alias}/a2a` and a virtual card at `/s/{ns}/{alias}/.well-known/agent-card.json`; with `mcp_export`, also an MCP server at `/s/{ns}/{alias}/mcp` |
 | `mcp` | `server/discover` or `initialize`, plus `tools/list` (official go-sdk) | `/s/{ns}/{alias}/mcp` (Streamable HTTP, revisions 2026-07-28 and 2025-11-25) |
 | `rest` | OpenAPI 3.x required, in JSON or YAML (`descriptor_url`) | `/s/{ns}/{alias}/rest/{path}` |
 
 The proxy is transparent: it does not deserialize traffic, it only reads the JSON-RPC method (or the `Mcp-Method`/`Mcp-Name` headers of MCP 2026-07-28) to write the call log. That is why SSE streaming and MCP sessions (`Mcp-Session-Id`) pass through intact. a2a-go v2 is used to validate and rewrite Agent Cards; the MCP go-sdk, to read tools at registration.
+
+### A2A agents as MCP servers
+
+Any A2A agent can also be published as an MCP server, for clients that only speak MCP, such as Claude. Turn on
+`mcp_export` when registering (`"mcp_export": true` in `POST /api/v1/services/register` or `POST /api/v1/services`), in
+the panel (**Services → agent → Export as MCP**) or with `PATCH /api/v1/services/{id}`. Registering again without the
+field keeps the current value.
+
+The gateway then serves, at `/s/{ns}/{alias}/mcp`, an MCP server (Streamable HTTP, stateless) generated from the
+stored Agent Card. It is one more route: `/a2a` and the virtual card keep working the same for the other agents.
+
+| Tool | What it does |
+| --- | --- |
+| `send_message` | Sends a text message (A2A `SendMessage`) and returns the reply. Its description lists the card's skills and examples. `context_id` continues a conversation and `task_id` answers a task waiting for input |
+| `get_task` | Reads a task (A2A `GetTask`), for agents that answer with a task that is still running |
+
+The facade follows the same rules as the other routes: the consumer's API key, an active connection to the agent and
+the health check. The agent is called with its outbound credential, `X-Gateway-Caller` and the trace context, and each
+MCP request goes to the call log as protocol `mcp` (method `tools/call send_message`, with the task id). Discovery
+returns the facade's address in `mcp_url`.
+
+#### Use an agent from Claude
+
+1. Register the agent with `mcp_export` on and a health route, at a public HTTPS address.
+2. In **Clients**, create a client (for example `claude`) and copy its API key.
+3. In **Connections**, connect `claude → {ns}/{alias}`.
+4. In Claude, add a custom connector with the URL `https://<gateway>/s/{ns}/{alias}/mcp` and the request header
+   `Authorization: Bearer agw_...`.
 
 ## Run everything with Docker
 

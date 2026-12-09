@@ -33,7 +33,7 @@ TOKEN=$(api POST /api/v1/registration-tokens '{"description":"smoke","auto_appro
 register() { curl -sS -f -X POST "$GW/api/v1/services/register" -H 'Content-Type: application/json' -d "$1"; }
 
 echo "== registering services"
-ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\"}")
+ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"health_url\":\"/healthz\",\"mcp_export\":true,\"registration_token\":\"$TOKEN\"}")
 ECHO_ID=$(jq -r .service.id <<<"$ECHO")
 ECHO_KEY=$(jq -r '.api_key // empty' <<<"$ECHO")
 CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
@@ -84,6 +84,8 @@ echo "== the external client test-app uses the gateway"
 OUT=$(GATEWAY_URL=$GW GATEWAY_API_KEY=$CLIENT_KEY ${GATEWAY_CLIENT:-go run ./examples/gateway-client})
 echo "$OUT"
 grep -q "echo for $NS/test-app" <<<"$OUT" || { echo "the agent did not receive the expected X-Gateway-Caller"; exit 1; }
+grep -q "\[a2a as mcp\] $NS/echo replied: echo for $NS/test-app: hello via MCP" <<<"$OUT" \
+  || { echo "the MCP facade of the echo agent did not answer"; exit 1; }
 
 echo "== an unavailable service is blocked with 503"
 api PATCH "/api/v1/services/$CRM_ID" '{"health_url":""}' >/dev/null

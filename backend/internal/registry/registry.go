@@ -41,6 +41,9 @@ type RegisterInput struct {
 	Description       string        `json:"description,omitempty"`
 	RegistrationToken string        `json:"registration_token,omitempty"`
 	OutboundAuth      *OutboundAuth `json:"outbound_auth,omitempty"`
+	// MCPExport (A2A only) also publishes the agent as an MCP server at
+	// /s/{ns}/{alias}/mcp. Left out, registering again keeps the current value.
+	MCPExport *bool `json:"mcp_export,omitempty"`
 }
 
 type RegisterResult struct {
@@ -50,6 +53,8 @@ type RegisterResult struct {
 	APIKey string `json:"api_key,omitempty"`
 	// Gateway is the service's address through the gateway.
 	Gateway string `json:"gateway_url"`
+	// MCP is the address of the MCP facade (A2A agents with mcp_export).
+	MCP string `json:"mcp_url,omitempty"`
 }
 
 type Registry struct {
@@ -62,6 +67,15 @@ type Registry struct {
 
 func (r *Registry) GatewayURL(s store.Service) string {
 	return fmt.Sprintf("%s/s/%s/%s/%s", r.PublicURL, s.Namespace, s.Alias, s.Type)
+}
+
+// MCPURL is the address of the MCP facade of an A2A agent that exports MCP,
+// or "" when the service has none.
+func (r *Registry) MCPURL(s store.Service) string {
+	if !s.ExportsMCP() {
+		return ""
+	}
+	return fmt.Sprintf("%s/s/%s/%s/mcp", r.PublicURL, s.Namespace, s.Alias)
 }
 
 func normalizeURL(raw string) (string, error) {
@@ -96,6 +110,9 @@ func (in *RegisterInput) validate() error {
 	}
 	if in.HealthURL, err = NormalizeHealthURL(in.HealthURL); err != nil {
 		return err
+	}
+	if in.MCPExport != nil && *in.MCPExport && in.Type != store.TypeA2A {
+		return httpx.BadRequest("mcp_export is only available for a2a services")
 	}
 	if a := in.OutboundAuth; a != nil {
 		switch a.Kind {
@@ -208,14 +225,14 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 		if svc.Alias != in.Alias {
 			return res, httpx.Conflict(fmt.Sprintf("this URL is already registered with alias %q", svc.Alias))
 		}
-		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL, in.HealthURL); err != nil {
+		if err := q.UpdateServiceRegistration(ctx, svc.ID, name, desc, in.DescriptorURL, in.HealthURL, in.MCPExport); err != nil {
 			return res, err
 		}
 	case errors.Is(err, store.ErrNotFound):
 		svc, err = q.CreateService(ctx, store.NewService{
 			Namespace: owner.Handle, Alias: in.Alias, Type: in.Type, Name: name, Description: desc,
 			BaseURL: in.URL, DescriptorURL: in.DescriptorURL, OwnerUserID: owner.ID, Status: status,
-			HealthURL: in.HealthURL,
+			HealthURL: in.HealthURL, MCPExport: in.MCPExport != nil && *in.MCPExport,
 		})
 		if errors.Is(err, store.ErrNameTaken) {
 			return res, httpx.Conflict(fmt.Sprintf("alias %q is already in use in namespace %q", in.Alias, owner.Handle))
@@ -265,6 +282,7 @@ func (r *Registry) upsert(ctx context.Context, q *store.Queries, owner store.Use
 		return res, err
 	}
 	res.Gateway = r.GatewayURL(res.Service)
+	res.MCP = r.MCPURL(res.Service)
 	return res, nil
 }
 

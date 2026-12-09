@@ -31,6 +31,8 @@ export interface Service {
   health_failures: number;
   health_checked_at: string | null;
   health_changed_at: string | null;
+  /** A2A only: the gateway also serves the agent as an MCP server. */
+  mcp_export: boolean;
 }
 
 export interface HealthCheck {
@@ -94,6 +96,8 @@ export interface DescriptorSummary {
 export interface ServiceDetail {
   service: Service;
   gateway_url: string;
+  /** Address of the MCP facade, when an A2A agent exports MCP; otherwise "". */
+  mcp_url: string;
   descriptor: Descriptor | null;
   history: Descriptor[];
   has_outbound_auth: boolean;

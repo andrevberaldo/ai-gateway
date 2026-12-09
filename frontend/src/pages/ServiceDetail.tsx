@@ -18,6 +18,7 @@ import {
   ListItemText,
   Skeleton,
   Stack,
+  Switch,
   Tab,
   Tabs,
   Typography,
@@ -88,7 +89,7 @@ export function ServiceDetailPage() {
       </Stack>
     );
   if (detail.error) return <ErrorText error={detail.error} />;
-  const { service: s, descriptor, gateway_url, history, has_outbound_auth } = detail.data!;
+  const { service: s, descriptor, gateway_url, mcp_url, history, has_outbound_auth } = detail.data!;
   const address = `${s.namespace}/${s.alias}`;
   const isAdmin = user.role === "admin";
   const canManage = isAdmin || user.id === s.owner_user_id;
@@ -183,6 +184,25 @@ export function ServiceDetailPage() {
                 <Prop label={t("serviceDetail.props.gatewayAddress")}>
                   <CopyField value={gateway_url} />
                 </Prop>
+                {s.type === "a2a" && (
+                  <Prop label={t("serviceDetail.props.mcpExport")}>
+                    <Stack spacing={0.5}>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                        <Switch
+                          size="small"
+                          checked={s.mcp_export}
+                          disabled={!canManage || patch.isPending}
+                          onChange={(e) => patch.mutate({ mcp_export: e.target.checked })}
+                          slotProps={{ input: { "aria-label": t("serviceDetail.props.mcpExport") } }}
+                        />
+                        <Typography variant="body2" color="text.secondary">
+                          {s.mcp_export ? t("serviceDetail.mcpExportOn") : t("serviceDetail.mcpExportOff")}
+                        </Typography>
+                      </Stack>
+                      {mcp_url && <CopyField value={mcp_url} />}
+                    </Stack>
+                  </Prop>
+                )}
                 <Prop label={t("serviceDetail.props.realUrl")}>
                   <CopyField value={s.base_url} />
                 </Prop>
