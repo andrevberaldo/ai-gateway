@@ -29,6 +29,14 @@ server {
         proxy_read_timeout 1h;
     }
 
+    # The gateway has no OAuth server. Answer discovery probes (such as Claude's
+    # /.well-known/oauth-protected-resource) with a JSON 404 instead of the
+    # panel's index.html, which an MCP client would read as broken metadata.
+    location /.well-known/ {
+        default_type application/json;
+        return 404 '{"error":"not_found"}';
+    }
+
     # Hashed build assets never change; index.html must always be fresh.
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";

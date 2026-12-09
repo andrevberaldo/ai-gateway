@@ -62,6 +62,11 @@ returns the facade's address in `mcp_url`.
 3. In **Connections**, connect `claude → {ns}/{alias}`.
 4. In Claude, add a custom connector with the URL `https://<gateway>/s/{ns}/{alias}/mcp` and the request header
    `Authorization: Bearer agw_...`.
+   The gateway does not offer OAuth, so the connector needs the **Request headers** section of the custom connector
+   dialog (static headers, in beta for some organizations and set by an organization Owner). Without the header the
+   gateway answers `401`, Claude looks for OAuth metadata, finds none (`404` on `/.well-known/`) and the connection fails.
+   A `404` on the MCP URL with a valid key means the client has no active connection to the agent, or the agent is
+   private or does not export MCP.
 
 ### Public and private services
 
