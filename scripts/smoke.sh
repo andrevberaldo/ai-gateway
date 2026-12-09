@@ -3,10 +3,13 @@
 # connections, discovery and calls through the gateway.
 #
 # Variables: GATEWAY_URL, ADMIN_EMAIL, ADMIN_PASSWORD and the example URLs
-# as the gateway sees them (ECHO_URL, CALC_URL, CRM_URL).
+# as the gateway sees them (ECHO_URL, CALC_URL, CRM_URL). GATEWAY_INTERNAL_URL
+# reaches the gateway without going through the panel, as a caller on the
+# private network would; it is used to check private services.
 set -euo pipefail
 
 GW=${GATEWAY_URL:-http://localhost:8080}
+GW_INTERNAL=${GATEWAY_INTERNAL_URL:-http://localhost:8080}
 ECHO_URL=${ECHO_URL:-http://echo-agent:9001}
 CALC_URL=${CALC_URL:-http://calc-mcp:9002/mcp}
 CRM_URL=${CRM_URL:-http://crm-api:9003}
@@ -33,11 +36,11 @@ TOKEN=$(api POST /api/v1/registration-tokens '{"description":"smoke","auto_appro
 register() { curl -sS -f -X POST "$GW/api/v1/services/register" -H 'Content-Type: application/json' -d "$1"; }
 
 echo "== registering services"
-ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"health_url\":\"/healthz\",\"mcp_export\":true,\"registration_token\":\"$TOKEN\"}")
+ECHO=$(register "{\"type\":\"a2a\",\"alias\":\"echo\",\"url\":\"$ECHO_URL\",\"health_url\":\"/healthz\",\"mcp_export\":true,\"public\":true,\"registration_token\":\"$TOKEN\"}")
 ECHO_ID=$(jq -r .service.id <<<"$ECHO")
 ECHO_KEY=$(jq -r '.api_key // empty' <<<"$ECHO")
-CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
-CRM_ID=$(register "{\"type\":\"rest\",\"alias\":\"crm\",\"url\":\"$CRM_URL\",\"descriptor_url\":\"$CRM_URL/openapi.yaml\",\"health_url\":\"/healthz\",\"registration_token\":\"$TOKEN\",\"outbound_auth\":{\"kind\":\"header\",\"header_name\":\"X-CRM-Key\",\"value\":\"$CRM_KEY\"}}" | jq -r .service.id)
+CALC_ID=$(register "{\"type\":\"mcp\",\"alias\":\"calc\",\"url\":\"$CALC_URL\",\"health_url\":\"/healthz\",\"public\":true,\"registration_token\":\"$TOKEN\"}" | jq -r .service.id)
+CRM_ID=$(register "{\"type\":\"rest\",\"alias\":\"crm\",\"url\":\"$CRM_URL\",\"descriptor_url\":\"$CRM_URL/openapi.yaml\",\"health_url\":\"/healthz\",\"public\":true,\"registration_token\":\"$TOKEN\",\"outbound_auth\":{\"kind\":\"header\",\"header_name\":\"X-CRM-Key\",\"value\":\"$CRM_KEY\"}}" | jq -r .service.id)
 if [ -z "$ECHO_KEY" ]; then # already registered: issue a new key
   ECHO_KEY=$(api POST "/api/v1/services/$ECHO_ID/credentials" '{"kind":"inbound_api_key"}' | jq -r .api_key)
 fi
@@ -86,6 +89,22 @@ echo "$OUT"
 grep -q "echo for $NS/test-app" <<<"$OUT" || { echo "the agent did not receive the expected X-Gateway-Caller"; exit 1; }
 grep -q "\[a2a as mcp\] $NS/echo replied: echo for $NS/test-app: hello via MCP" <<<"$OUT" \
   || { echo "the MCP facade of the echo agent did not answer"; exit 1; }
+
+# Only when GATEWAY_URL is the panel (the internet edge) and GATEWAY_INTERNAL_URL
+# reaches the gateway directly, as in docker compose.
+if [ "$GW_INTERNAL" != "$GW" ]; then
+  echo "== a private service is hidden from the internet but answers on the private network"
+  api PATCH "/api/v1/services/$CALC_ID" '{"public":false}' >/dev/null
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$GW/s/$NS/calc/mcp" -H "X-API-Key: $ECHO_KEY" -d '{}')
+  [ "$CODE" = 404 ] || { echo "expected 404 for a private service from the internet, got $CODE"; exit 1; }
+  curl -sS -f "$GW/api/v1/discovery" -H "X-API-Key: $ECHO_KEY" | jq -e '[.services[].alias] | index("calc") == null' >/dev/null \
+    || { echo "discovery from the internet listed the private service"; exit 1; }
+  curl -sS -f "$GW_INTERNAL/api/v1/discovery" -H "X-API-Key: $ECHO_KEY" | jq -e '[.services[].alias] | index("calc") != null' >/dev/null \
+    || { echo "discovery on the private network did not list the private service"; exit 1; }
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$GW_INTERNAL/s/$NS/calc/mcp" -H "X-API-Key: $ECHO_KEY" -d '{}')
+  [ "$CODE" != 404 ] || { echo "the private service was not reachable on the private network"; exit 1; }
+  api PATCH "/api/v1/services/$CALC_ID" '{"public":true}' >/dev/null
+fi
 
 echo "== an unavailable service is blocked with 503"
 api PATCH "/api/v1/services/$CRM_ID" '{"health_url":""}' >/dev/null

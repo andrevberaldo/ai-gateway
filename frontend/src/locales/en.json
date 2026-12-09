@@ -109,7 +109,8 @@
       "type": "Type",
       "status": "Status",
       "lastSeen": "Last seen",
-      "health": "Health"
+      "health": "Health",
+      "visibility": "Visibility"
     },
     "form": {
       "type": "Type",
@@ -129,7 +130,9 @@
       "healthUrl": "Health route",
       "healthUrlHint": "Path such as /healthz or a full URL. Without it the service stays unavailable.",
       "mcpExport": "Also export as MCP",
-      "mcpExportHint": "The gateway publishes the agent as an MCP server at /s/{namespace}/{alias}/mcp, generated from its Agent Card, for clients that only speak MCP (such as Claude). The A2A route stays the same."
+      "mcpExportHint": "The gateway publishes the agent as an MCP server at /s/{namespace}/{alias}/mcp, generated from its Agent Card, for clients that only speak MCP (such as Claude). The A2A route stays the same.",
+      "public": "Public (exposed to the internet)",
+      "publicHint": "Off, the service only answers callers on the private network (other services in the environment). Turn it on to take calls from the internet through the gateway. You can change it later."
     },
     "agentApiKey": "Agent API key",
     "empty": "No services yet",
@@ -149,7 +152,8 @@
       "outboundCredential": "Outbound credential",
       "description": "Description",
       "lastSeen": "Last seen",
-      "mcpExport": "Export as MCP"
+      "mcpExport": "Export as MCP",
+      "visibility": "Exposed to the internet"
     },
     "configured": "configured",
     "descriptorTitle": "Descriptor ({{kind}}, version {{version}})",
@@ -177,7 +181,9 @@
       "descriptor": "Descriptor"
     },
     "mcpExportOn": "On: MCP clients talk to the agent at this address, and the A2A route stays the same.",
-    "mcpExportOff": "Off: the agent only speaks A2A."
+    "mcpExportOff": "Off: the agent only speaks A2A.",
+    "publicOn": "Public: takes calls from the internet through the gateway, with a key and an active connection.",
+    "publicOff": "Private: only answers calls from the private network. From the internet, the gateway answers 404."
   },
   "agentGraph": {
     "loading": "Loading graph...",
@@ -424,5 +430,9 @@
     "upstream_error": "Failed to call the service",
     "service_unavailable_health": "The service is unavailable (health check not passing)",
     "health_disabled": "Health checks are not running"
+  },
+  "visibility": {
+    "public": "Public",
+    "private": "Private"
   }
 }

@@ -112,13 +112,14 @@ func setup(t *testing.T) (*httptest.Server, *fakeStore, string, chan seen) {
 		keyHash: hash, keyPrefix: prefix,
 		consumer: store.Consumer{Kind: store.KindService, ID: "caller-id", Namespace: "andre", Alias: "vendas"},
 		services: map[string]store.Service{
-			"andre/billing": {ID: "svc-a2a", Namespace: "andre", Alias: "billing", Type: store.TypeA2A, Status: store.StatusActive, HealthStatus: store.HealthAvailable},
-			"andre/crm":     {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api", HealthStatus: store.HealthAvailable},
+			"andre/billing": {ID: "svc-a2a", Namespace: "andre", Alias: "billing", Type: store.TypeA2A, Status: store.StatusActive, HealthStatus: store.HealthAvailable, Public: true},
+			"andre/crm":     {ID: "svc-rest", Namespace: "andre", Alias: "crm", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL + "/api", HealthStatus: store.HealthAvailable, Public: true},
+			"andre/interno": {ID: "svc-private", Namespace: "andre", Alias: "interno", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL, HealthStatus: store.HealthAvailable},
 			"andre/fechado": {ID: "svc-closed", Namespace: "andre", Alias: "fechado", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL, HealthStatus: store.HealthAvailable},
 			"andre/doente":  {ID: "svc-sick", Namespace: "andre", Alias: "doente", Type: store.TypeREST, Status: store.StatusActive, BaseURL: upstream.URL, HealthStatus: store.HealthUnavailable, HealthError: "no health route configured"},
 		},
 		desc:  map[string]store.Descriptor{"svc-a2a": {Body: cardJSON}},
-		conns: map[string]string{"caller-id|svc-a2a": "conn-1", "caller-id|svc-rest": "conn-2", "caller-id|svc-sick": "conn-3"},
+		conns: map[string]string{"caller-id|svc-a2a": "conn-1", "caller-id|svc-rest": "conn-2", "caller-id|svc-sick": "conn-3", "caller-id|svc-private": "conn-4"},
 		outbound: map[string]store.Credential{
 			"svc-rest": {Kind: store.CredOutboundBearer, SecretEnc: sealer.Seal("segredo-do-crm")},
 		},
@@ -348,5 +349,74 @@ func TestUnavailableServiceIsBlocked(t *testing.T) {
 	c := fs.calls[0]
 	if c.StatusCode != 503 || !strings.Contains(c.Error, "no health route") || c.Method != "GET /x" || *c.ConnectionID != "conn-3" {
 		t.Errorf("logged: %+v", c)
+	}
+}
+
+func TestPrivateServiceIsHiddenFromTheInternet(t *testing.T) {
+	gw, fs, key, got := setup(t)
+	// Through the panel's edge: same 404 as a missing service, and the call never leaves the gateway.
+	req, _ := http.NewRequest("GET", gw.URL+"/s/andre/interno/rest/x", nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set(EdgeHeader, "public")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	missing := do(t, "GET", gw.URL+"/s/andre/naoexiste/rest/x", key, "")
+	want, _ := io.ReadAll(missing.Body)
+	if resp.StatusCode != 404 || string(body) != string(want) {
+		t.Fatalf("private from the internet: %d %q, want 404 %q", resp.StatusCode, body, want)
+	}
+	select {
+	case s := <-got:
+		t.Fatalf("the call reached the service: %+v", s)
+	default:
+	}
+	waitCalls(t, fs, 1)
+	if c := fs.calls[0]; c.StatusCode != 404 || !strings.Contains(c.Error, "private") || *c.ConnectionID != "conn-4" {
+		t.Errorf("logged: %+v", c)
+	}
+	// A public service still answers through the edge.
+	req, _ = http.NewRequest("GET", gw.URL+"/s/andre/crm/rest/x", nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set(EdgeHeader, "public")
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != 200 {
+		t.Fatalf("public through the edge: %v %v", resp, err)
+	} else {
+		resp.Body.Close()
+	}
+	<-got
+	// On the private network (loopback here) the private service answers.
+	if r := do(t, "GET", gw.URL+"/s/andre/interno/rest/x", key, ""); r.StatusCode != 200 {
+		t.Errorf("private on the private network: %d", r.StatusCode)
+	}
+}
+
+func TestFromInternet(t *testing.T) {
+	cases := []struct {
+		name   string
+		remote string
+		header string
+		want   bool
+	}{
+		{"railway private network", "[fd12:3456::1]:5000", "", false},
+		{"docker network", "172.18.0.5:5000", "", false},
+		{"loopback", "127.0.0.1:5000", "", false},
+		{"public address", "203.0.113.9:5000", "", true},
+		{"through the panel edge", "172.18.0.5:5000", EdgeHeader, true},
+		{"through another proxy", "10.0.0.2:5000", "X-Forwarded-For", true},
+		{"garbage address", "nope", "", true},
+	}
+	for _, c := range cases {
+		r := httptest.NewRequest("GET", "/s/a/b/a2a", nil)
+		r.RemoteAddr = c.remote
+		if c.header != "" {
+			r.Header.Set(c.header, "1.2.3.4")
+		}
+		if got := FromInternet(r); got != c.want {
+			t.Errorf("%s: FromInternet = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

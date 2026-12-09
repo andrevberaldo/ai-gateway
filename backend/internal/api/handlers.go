@@ -10,6 +10,7 @@ import (
 
 	"github.com/andrevberaldo/ai-gateway/backend/internal/auth"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/httpx"
+	"github.com/andrevberaldo/ai-gateway/backend/internal/proxy"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/registry"
 	"github.com/andrevberaldo/ai-gateway/backend/internal/store"
 )
@@ -61,8 +62,12 @@ func (a *API) discovery(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	external := proxy.FromInternet(r)
 	out := make([]discoveryItem, 0, len(items))
 	for _, s := range items {
+		if external && !s.Public {
+			continue // private services only show up on the private network
+		}
 		it := discoveryItem{
 			Namespace: s.Namespace, Alias: s.Alias, Type: s.Type, Name: s.Name,
 			Description: s.Description, Status: s.Status, Health: s.HealthStatus, URL: a.Registry.GatewayURL(s.Service), Summary: s.Summary,
@@ -205,6 +210,7 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 		Status    *string `json:"status"`
 		HealthURL *string `json:"health_url"`
 		MCPExport *bool   `json:"mcp_export"`
+		Public    *bool   `json:"public"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		return err
@@ -234,7 +240,7 @@ func (a *API) patchService(w http.ResponseWriter, r *http.Request, u *store.User
 	var out store.Service
 	err = a.Store.InTx(r.Context(), func(q *store.Queries) error {
 		out, err = q.PatchService(r.Context(), svc, store.ServicePatch{Name: in.Name, Alias: in.Alias, Status: in.Status,
-			HealthURL: in.HealthURL, MCPExport: in.MCPExport})
+			HealthURL: in.HealthURL, MCPExport: in.MCPExport, Public: in.Public})
 		return err
 	})
 	if err != nil {

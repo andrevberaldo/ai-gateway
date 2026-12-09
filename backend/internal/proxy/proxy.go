@@ -124,6 +124,13 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 	if err != nil {
 		return consumer, svc, "", err
 	}
+	// A private service does not exist for callers on the internet: same 404 as
+	// a missing service, but the owner sees the refused call in the call log.
+	if !svc.Public && FromInternet(r) {
+		p.recordBlocked(r, consumer, svc, connID, string(want), http.StatusNotFound,
+			"private service called from the internet")
+		return consumer, svc, "", errPrivate
+	}
 	// An A2A agent that exports MCP also answers on the MCP route (the facade).
 	if svc.Type != want && !(want == store.TypeMCP && svc.ExportsMCP()) {
 		return consumer, svc, "", httpx.NewError(http.StatusNotFound, "wrong_protocol",
@@ -138,7 +145,8 @@ func (p *Proxy) target(r *http.Request, want store.ServiceType) (store.Consumer,
 		if reason == "" {
 			reason = "health check not passing"
 		}
-		p.recordBlocked(r, consumer, svc, connID, string(want), reason)
+		p.recordBlocked(r, consumer, svc, connID, string(want), http.StatusServiceUnavailable,
+			"service unavailable ("+reason+")")
 		return consumer, svc, "", httpx.NewError(http.StatusServiceUnavailable, CodeUnavailableHealth,
 			"service is unavailable: "+reason)
 	}
@@ -162,6 +170,9 @@ func (p *Proxy) handler(h httpx.Handler) http.Handler {
 			var e *httpx.Error
 			if errors.As(err, &e) {
 				reason = e.Code
+			}
+			if errors.Is(err, errPrivate) {
+				reason = "service_private"
 			}
 			if reason == CodeUnavailableHealth && p.RetryAfter > 0 {
 				w.Header().Set("Retry-After", strconv.Itoa(int(p.RetryAfter.Seconds())))
@@ -388,9 +399,11 @@ func (p *Proxy) track(w http.ResponseWriter, r *http.Request, consumer store.Con
 	}()
 }
 
-// recordBlocked writes a call refused because the service is unavailable to
-// the call log, so the panel shows it next to the calls that went through.
-func (p *Proxy) recordBlocked(r *http.Request, consumer store.Consumer, svc store.Service, connID, protocol, reason string) {
+// recordBlocked writes a call refused before reaching the service (unavailable,
+// or private and called from the internet) to the call log, so the panel shows
+// it next to the calls that went through.
+func (p *Proxy) recordBlocked(r *http.Request, consumer store.Consumer, svc store.Service, connID, protocol string,
+	status int, reason string) {
 	info := obs.FromContext(r.Context())
 	method := ""
 	switch protocol {
@@ -404,8 +417,8 @@ func (p *Proxy) recordBlocked(r *http.Request, consumer store.Consumer, svc stor
 	}
 	entry := store.CallLog{
 		ConsumerKind: consumer.Kind, ConsumerID: consumer.ID, TargetServiceID: svc.ID, Protocol: protocol,
-		Method: method, StatusCode: http.StatusServiceUnavailable, RequestID: info.RequestID, TraceID: info.TraceID,
-		Error: "blocked: service unavailable (" + reason + ")",
+		Method: method, StatusCode: status, RequestID: info.RequestID, TraceID: info.TraceID,
+		Error: "blocked: " + reason,
 	}
 	if connID != "" {
 		entry.ConnectionID = &connID
